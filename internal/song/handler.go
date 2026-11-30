@@ -20,19 +20,42 @@ func NewHandler(svc *Service) *Handler {
 func (h *Handler) Routes() chi.Router {
 	r := chi.NewRouter()
 	r.Get("/", h.list)
+	r.Get("/{slug}", h.detail)
 	r.Post("/", h.create)
 	return r
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
-	// GET ALL SONGS
-	songs, err := h.svc.List(r.Context())
+	// PARSE LIMIT AND CURSOR
+	page, errs := httpx.ParsePage(r)
+	if len(errs) > 0 {
+		httpx.Error(w, http.StatusBadRequest, constant.CodeInvalidQuery, constant.MsgQueryInvalid, errs)
+		return
+	}
+
+	// GET PUBLISHED SONGS
+	songs, err := h.svc.ListPublished(r.Context(), page)
 	if err != nil {
 		httpx.InternalError(w, r, err)
 		return
 	}
 	// SUCCESS GET SONGS
-	httpx.JSON(w, http.StatusOK, listResponse{Data: songs})
+	httpx.JSON(w, http.StatusOK, songs)
+}
+
+func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
+	// GET PUBLISHED SONG BY SLUG
+	song, err := h.svc.GetPublishedBySlug(r.Context(), chi.URLParam(r, "slug"))
+	switch {
+	case errors.Is(err, ErrNotFound):
+		httpx.Error(w, http.StatusNotFound, constant.CodeNotFound, constant.MsgSongNotFound, nil)
+		return
+	case err != nil:
+		httpx.InternalError(w, r, err)
+		return
+	}
+	// SUCCESS GET SONG
+	httpx.JSON(w, http.StatusOK, song)
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
