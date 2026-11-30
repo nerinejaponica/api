@@ -307,6 +307,21 @@ func (mr *MockQuerierMockRecorder) GetPostBySlug(ctx, slug any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPostBySlug", reflect.TypeOf((*MockQuerier)(nil).GetPostBySlug), ctx, slug)
 }
 
+// GetPublishedSongBySlug mocks base method.
+func (m *MockQuerier) GetPublishedSongBySlug(ctx context.Context, slug string) (db.Song, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetPublishedSongBySlug", ctx, slug)
+	ret0, _ := ret[0].(db.Song)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetPublishedSongBySlug indicates an expected call of GetPublishedSongBySlug.
+func (mr *MockQuerierMockRecorder) GetPublishedSongBySlug(ctx, slug any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPublishedSongBySlug", reflect.TypeOf((*MockQuerier)(nil).GetPublishedSongBySlug), ctx, slug)
+}
+
 // GetSourceBySlug mocks base method.
 func (m *MockQuerier) GetSourceBySlug(ctx context.Context, slug string) (db.Source, error) {
 	m.ctrl.T.Helper()
@@ -410,6 +425,21 @@ func (m *MockQuerier) ListPosts(ctx context.Context) ([]db.ListPostsRow, error) 
 func (mr *MockQuerierMockRecorder) ListPosts(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPosts", reflect.TypeOf((*MockQuerier)(nil).ListPosts), ctx)
+}
+
+// ListPublishedSongs mocks base method.
+func (m *MockQuerier) ListPublishedSongs(ctx context.Context, arg db.ListPublishedSongsParams) ([]db.ListPublishedSongsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListPublishedSongs", ctx, arg)
+	ret0, _ := ret[0].([]db.ListPublishedSongsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListPublishedSongs indicates an expected call of ListPublishedSongs.
+func (mr *MockQuerierMockRecorder) ListPublishedSongs(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPublishedSongs", reflect.TypeOf((*MockQuerier)(nil).ListPublishedSongs), ctx, arg)
 }
 
 // ListSiteSettings mocks base method.
