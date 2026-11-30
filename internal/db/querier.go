@@ -29,6 +29,7 @@ type Querier interface {
 	GetArtistBySlug(ctx context.Context, slug string) (Artist, error)
 	GetLiteratureBySlug(ctx context.Context, slug string) (Literature, error)
 	GetPostBySlug(ctx context.Context, slug string) (Post, error)
+	GetPublishedSongBySlug(ctx context.Context, slug string) (Song, error)
 	GetSourceBySlug(ctx context.Context, slug string) (Source, error)
 	GetTagBySlug(ctx context.Context, slug string) (Tag, error)
 	ListArtists(ctx context.Context) ([]Artist, error)
@@ -36,11 +37,13 @@ type Querier interface {
 	ListLiteratureTags(ctx context.Context, literatureID pgtype.Int8) ([]Tag, error)
 	ListPostTags(ctx context.Context, postID pgtype.Int8) ([]Tag, error)
 	ListPosts(ctx context.Context) ([]ListPostsRow, error)
+	// Keyset: urutan published_at DESC, id DESC; ambil page_size (limit+1) baris setelah cursor.
+	ListPublishedSongs(ctx context.Context, arg ListPublishedSongsParams) ([]ListPublishedSongsRow, error)
 	ListSiteSettings(ctx context.Context) ([]SiteSetting, error)
 	ListSongArtists(ctx context.Context, songID int64) ([]Artist, error)
 	ListSongSources(ctx context.Context, songID int64) ([]Source, error)
 	ListSongTags(ctx context.Context, songID pgtype.Int8) ([]Tag, error)
-	// Sementara semua status tampil; Fase 4 memisahkan publik (published) dan admin.
+	// Belum dipakai handler; diganti list admin (semua status, paginasi) di NJ-004.
 	ListSongs(ctx context.Context) ([]ListSongsRow, error)
 	ListSources(ctx context.Context) ([]Source, error)
 	ListTags(ctx context.Context) ([]Tag, error)

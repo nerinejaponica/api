@@ -8,6 +8,8 @@ package db
 import (
 	"context"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const createSong = `-- name: CreateSong :one
@@ -49,6 +51,90 @@ func (q *Queries) CreateSong(ctx context.Context, arg CreateSongParams) (CreateS
 	return i, err
 }
 
+const getPublishedSongBySlug = `-- name: GetPublishedSongBySlug :one
+SELECT id, slug, title_ja, status, published_at, title_romaji, title_id, cover_url, year, album, description, lyricist, composer, media_links, lyrics, footnotes, updated_at
+FROM songs
+WHERE slug = $1 AND status = 'published'
+`
+
+func (q *Queries) GetPublishedSongBySlug(ctx context.Context, slug string) (Song, error) {
+	row := q.db.QueryRow(ctx, getPublishedSongBySlug, slug)
+	var i Song
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.TitleJa,
+		&i.Status,
+		&i.PublishedAt,
+		&i.TitleRomaji,
+		&i.TitleID,
+		&i.CoverUrl,
+		&i.Year,
+		&i.Album,
+		&i.Description,
+		&i.Lyricist,
+		&i.Composer,
+		&i.MediaLinks,
+		&i.Lyrics,
+		&i.Footnotes,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const listPublishedSongs = `-- name: ListPublishedSongs :many
+SELECT id, slug, title_ja, status, published_at
+FROM songs
+WHERE status = 'published'
+  AND (
+    $1::timestamptz IS NULL
+    OR (published_at, id) < ($1::timestamptz, $2::bigint)
+  )
+ORDER BY published_at DESC, id DESC
+LIMIT $3
+`
+
+type ListPublishedSongsParams struct {
+	CursorPublishedAt *time.Time
+	CursorID          pgtype.Int8
+	PageSize          int32
+}
+
+type ListPublishedSongsRow struct {
+	ID          int64
+	Slug        string
+	TitleJa     string
+	Status      string
+	PublishedAt *time.Time
+}
+
+// Keyset: urutan published_at DESC, id DESC; ambil page_size (limit+1) baris setelah cursor.
+func (q *Queries) ListPublishedSongs(ctx context.Context, arg ListPublishedSongsParams) ([]ListPublishedSongsRow, error) {
+	rows, err := q.db.Query(ctx, listPublishedSongs, arg.CursorPublishedAt, arg.CursorID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPublishedSongsRow
+	for rows.Next() {
+		var i ListPublishedSongsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Slug,
+			&i.TitleJa,
+			&i.Status,
+			&i.PublishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSongs = `-- name: ListSongs :many
 SELECT id, slug, title_ja, status, published_at
 FROM songs
@@ -64,7 +150,7 @@ type ListSongsRow struct {
 	PublishedAt *time.Time
 }
 
-// Sementara semua status tampil; Fase 4 memisahkan publik (published) dan admin.
+// Belum dipakai handler; diganti list admin (semua status, paginasi) di NJ-004.
 func (q *Queries) ListSongs(ctx context.Context) ([]ListSongsRow, error) {
 	rows, err := q.db.Query(ctx, listSongs)
 	if err != nil {
