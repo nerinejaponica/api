@@ -6,12 +6,18 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/nerinejaponica/api/internal/constant"
 	"github.com/nerinejaponica/api/internal/db"
+	"github.com/nerinejaponica/api/internal/httpx"
 )
 
-var ErrSlugTaken = errors.New(constant.MsgSlugTaken)
+var (
+	ErrSlugTaken = errors.New(constant.MsgSlugTaken)
+	ErrNotFound  = errors.New(constant.MsgSongNotFound)
+)
 
 type Service struct {
 	q db.Querier
@@ -21,18 +27,41 @@ func NewService(q db.Querier) *Service {
 	return &Service{q: q}
 }
 
-func (s *Service) List(ctx context.Context) ([]Response, error) {
-	// GET ALL SONGS FROM DATABASE
-	rows, err := s.q.ListSongs(ctx)
+func (s *Service) ListPublished(ctx context.Context, page httpx.Page) (httpx.ListResponse[Response], error) {
+	// BUILD QUERY PARAMS, FETCH ONE EXTRA ROW TO KNOW IF ANOTHER PAGE EXISTS
+	params := db.ListPublishedSongsParams{PageSize: int32(page.Limit + 1)}
+	if page.Cursor != nil {
+		params.CursorPublishedAt = page.Cursor.PublishedAt
+		params.CursorID = pgtype.Int8{Int64: page.Cursor.ID, Valid: true}
+	}
+
+	// GET PUBLISHED SONGS FROM DATABASE
+	rows, err := s.q.ListPublishedSongs(ctx, params)
 	if err != nil {
-		return nil, fmt.Errorf("list songs: %w", err)
+		return httpx.ListResponse[Response]{}, fmt.Errorf("list published songs: %w", err)
 	}
-	// MAP ROWS INTO RESPONSES, NEVER RETURN NULL LIST
-	out := make([]Response, 0, len(rows))
+	// MAP ROWS INTO RESPONSES
+	items := make([]Response, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, toResponse(row))
+		items = append(items, toResponse(db.ListSongsRow(row)))
 	}
-	return out, nil
+	// CUT THE EXTRA ROW AND BUILD THE NEXT CURSOR
+	return httpx.NewListResponse(items, page.Limit, func(r Response) httpx.Cursor {
+		return httpx.Cursor{PublishedAt: r.PublishedAt, ID: r.ID}
+	}), nil
+}
+
+func (s *Service) GetPublishedBySlug(ctx context.Context, slug string) (DetailResponse, error) {
+	// GET PUBLISHED SONG FROM DATABASE
+	row, err := s.q.GetPublishedSongBySlug(ctx, slug)
+	// TREAT NO ROWS AS NOT FOUND
+	if errors.Is(err, pgx.ErrNoRows) {
+		return DetailResponse{}, ErrNotFound
+	}
+	if err != nil {
+		return DetailResponse{}, fmt.Errorf("get song by slug: %w", err)
+	}
+	return toDetail(row), nil
 }
 
 func (s *Service) Create(ctx context.Context, req CreateRequest) (Response, error) {

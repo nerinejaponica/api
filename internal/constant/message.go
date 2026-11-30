@@ -8,6 +8,7 @@ const (
 	MsgSongInvalid      = "Data lagu tidak valid."
 	MsgSlugTakenClient  = "Slug sudah dipakai lagu lain."
 	MsgSlugTaken        = "slug sudah dipakai"
+	MsgSongNotFound     = "Lagu tidak ditemukan."
 
 	MsgFieldRequired = "wajib diisi"
 	MsgSlugFormat    = "hanya huruf kecil, angka, dan tanda hubung (contoh: izayoi-lionheart)"
