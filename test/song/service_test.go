@@ -245,3 +245,155 @@ func TestCreate_OtherDatabaseErrorIsWrappedNotSlugTaken(t *testing.T) {
 		t.Errorf("err = %v, want it to wrap %v and not be ErrSlugTaken", err, dbErr)
 	}
 }
+
+func TestListAdmin_MapsDraftAndPublishedRows(t *testing.T) {
+	svc, querier := newService(t)
+	publishedAt := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	querier.EXPECT().ListAdminSongs(gomock.Any(), gomock.Any()).Return([]db.ListAdminSongsRow{
+		{ID: 2, Slug: "draft-song", TitleJa: "下書き", Status: "draft"},
+		{ID: 1, Slug: "izayoi", TitleJa: "十六夜", Status: "published", PublishedAt: &publishedAt},
+	}, nil)
+
+	got, err := svc.ListAdmin(context.Background(), httpx.Page{Limit: 20})
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if len(got.Data) != 2 || got.Data[0].Status != "draft" || got.Data[0].PublishedAt != nil {
+		t.Errorf("data = %+v, want a draft without published_at first", got.Data)
+	}
+	if got.Data[1].Status != "published" || got.Data[1].PublishedAt == nil {
+		t.Errorf("data = %+v, want a published song with published_at second", got.Data)
+	}
+	if got.NextCursor != nil {
+		t.Errorf("next_cursor = %v, want nil on the last page", *got.NextCursor)
+	}
+}
+
+func TestListAdmin_FirstPageSendsNoCursorAndFetchesOneExtraRow(t *testing.T) {
+	svc, querier := newService(t)
+	var sent db.ListAdminSongsParams
+	querier.EXPECT().ListAdminSongs(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, p db.ListAdminSongsParams) ([]db.ListAdminSongsRow, error) {
+			sent = p
+			return nil, nil
+		})
+
+	_, _ = svc.ListAdmin(context.Background(), httpx.Page{Limit: 5})
+
+	if sent.PageSize != 6 {
+		t.Errorf("page size = %d, want 6 (limit + 1)", sent.PageSize)
+	}
+	if sent.CursorID.Valid {
+		t.Errorf("cursor id = %+v, want none on first page", sent.CursorID)
+	}
+}
+
+func TestListAdmin_PassesCursorIDToQuery(t *testing.T) {
+	svc, querier := newService(t)
+	var sent db.ListAdminSongsParams
+	querier.EXPECT().ListAdminSongs(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, p db.ListAdminSongsParams) ([]db.ListAdminSongsRow, error) {
+			sent = p
+			return nil, nil
+		})
+
+	_, _ = svc.ListAdmin(context.Background(), httpx.Page{Limit: 5, Cursor: &httpx.Cursor{ID: 7}})
+
+	if !sent.CursorID.Valid || sent.CursorID.Int64 != 7 {
+		t.Errorf("cursor id = %+v, want 7", sent.CursorID)
+	}
+}
+
+func TestListAdmin_ExtraRowIsCutAndCursorHasIDOnly(t *testing.T) {
+	svc, querier := newService(t)
+	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	querier.EXPECT().ListAdminSongs(gomock.Any(), gomock.Any()).Return([]db.ListAdminSongsRow{
+		{ID: 3, Slug: "c", Status: "draft"},
+		{ID: 2, Slug: "b", Status: "published", PublishedAt: &at},
+		{ID: 1, Slug: "a", Status: "published", PublishedAt: &at},
+	}, nil)
+
+	got, err := svc.ListAdmin(context.Background(), httpx.Page{Limit: 2})
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if len(got.Data) != 2 || got.Data[1].ID != 2 {
+		t.Fatalf("data = %+v, want ids 3 and 2", got.Data)
+	}
+	if got.NextCursor == nil {
+		t.Fatal("next_cursor = nil, want a cursor")
+	}
+	cursor, err := httpx.DecodeCursor(*got.NextCursor)
+	if err != nil || cursor.ID != 2 || cursor.PublishedAt != nil {
+		t.Errorf("cursor = %+v, err %v, want id 2 without published_at", cursor, err)
+	}
+}
+
+func TestListAdmin_NoRowsReturnsEmptyListNotNil(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().ListAdminSongs(gomock.Any(), gomock.Any()).Return(nil, nil)
+
+	got, err := svc.ListAdmin(context.Background(), httpx.Page{Limit: 20})
+
+	if err != nil || got.Data == nil || len(got.Data) != 0 {
+		t.Errorf("got %#v, err %v, want empty non-nil list", got.Data, err)
+	}
+}
+
+func TestListAdmin_DatabaseErrorIsWrapped(t *testing.T) {
+	svc, querier := newService(t)
+	dbErr := errors.New("connection lost")
+	querier.EXPECT().ListAdminSongs(gomock.Any(), gomock.Any()).Return(nil, dbErr)
+
+	_, err := svc.ListAdmin(context.Background(), httpx.Page{Limit: 20})
+
+	if !errors.Is(err, dbErr) {
+		t.Errorf("err = %v, want it to wrap %v", err, dbErr)
+	}
+}
+
+func TestGetByID_ReturnsDraftSong(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(5)).Return(db.Song{
+		ID: 5, Slug: "draft-song", TitleJa: "下書き", Status: "draft",
+		Year:   pgtype.Int2{Int16: 2021, Valid: true},
+		Lyrics: json.RawMessage(`{"schemaVersion":1,"stanzas":[]}`),
+	}, nil)
+
+	got, err := svc.GetByID(context.Background(), 5)
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if got.ID != 5 || got.Status != "draft" || got.PublishedAt != nil {
+		t.Errorf("got %+v, want draft song 5 without published_at", got)
+	}
+	if got.Year == nil || *got.Year != 2021 || got.Album != nil {
+		t.Errorf("year/album = %v/%v, want 2021 and nil for NULL column", got.Year, got.Album)
+	}
+}
+
+func TestGetByID_NoRowsIsNotFound(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(999)).Return(db.Song{}, pgx.ErrNoRows)
+
+	_, err := svc.GetByID(context.Background(), 999)
+
+	if !errors.Is(err, song.ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestGetByID_DatabaseErrorIsWrapped(t *testing.T) {
+	svc, querier := newService(t)
+	dbErr := errors.New("connection lost")
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(5)).Return(db.Song{}, dbErr)
+
+	_, err := svc.GetByID(context.Background(), 5)
+
+	if !errors.Is(err, dbErr) || errors.Is(err, song.ErrNotFound) {
+		t.Errorf("err = %v, want a wrapped database error, not ErrNotFound", err)
+	}
+}
