@@ -2,6 +2,7 @@ package song
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -108,13 +109,35 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (DetailResponse
 		publishedAt = &now
 	}
 
+	// ENCODE JSON COLUMNS, DEFAULTS COME FROM GO AND NEVER FROM THE DATABASE
+	mediaLinks := []byte(emptyMediaLinks)
+	if len(req.MediaLinks) > 0 {
+		mediaLinks = req.MediaLinks
+	}
+	lyricsJSON, err := json.Marshal(req.LyricsDocument())
+	if err != nil {
+		return DetailResponse{}, fmt.Errorf("encode lyrics: %w", err)
+	}
+	footnotesJSON, err := json.Marshal(req.FootnoteList())
+	if err != nil {
+		return DetailResponse{}, fmt.Errorf("encode footnotes: %w", err)
+	}
+
 	// INSERT SONG INTO DATABASE
 	row, err := s.q.CreateSong(ctx, db.CreateSongParams{
 		Slug:        req.Slug,
 		TitleJa:     req.TitleJA,
-		MediaLinks:  []byte(emptyMediaLinks),
-		Lyrics:      []byte(emptyLyrics),
-		Footnotes:   []byte(emptyFootnotes),
+		TitleRomaji: pgText(req.TitleRomaji),
+		TitleID:     pgText(req.TitleID),
+		CoverUrl:    pgText(req.CoverURL),
+		Year:        pgInt2(req.Year),
+		Album:       pgText(req.Album),
+		Description: pgText(req.Description),
+		Lyricist:    pgText(req.Lyricist),
+		Composer:    pgText(req.Composer),
+		MediaLinks:  mediaLinks,
+		Lyrics:      lyricsJSON,
+		Footnotes:   footnotesJSON,
 		Status:      req.Status,
 		PublishedAt: publishedAt,
 	})
@@ -126,6 +149,22 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (DetailResponse
 		return DetailResponse{}, fmt.Errorf("create song: %w", err)
 	}
 	return toDetail(row), nil
+}
+
+func pgText(s *string) pgtype.Text {
+	// NIL BECOMES SQL NULL
+	if s == nil {
+		return pgtype.Text{}
+	}
+	return pgtype.Text{String: *s, Valid: true}
+}
+
+func pgInt2(n *int16) pgtype.Int2 {
+	// NIL BECOMES SQL NULL
+	if n == nil {
+		return pgtype.Int2{}
+	}
+	return pgtype.Int2{Int16: *n, Valid: true}
 }
 
 func isUniqueViolation(err error) bool {

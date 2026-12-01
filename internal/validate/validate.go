@@ -17,6 +17,10 @@ func MsgMaxLen(n int) string {
 	return fmt.Sprintf(constant.MsgMaxLenFmt, n)
 }
 
+func MsgYearRange(min, max int) string {
+	return fmt.Sprintf(constant.MsgYearRangeFmt, min, max)
+}
+
 func SlugError(slug string) string {
 	// RETURN THE FIRST RULE THAT SLUG VIOLATES
 	switch {
