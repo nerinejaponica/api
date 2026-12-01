@@ -109,7 +109,7 @@ func (h *Handler) detailAdmin(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	// DECODE REQUEST BODY
-	var req CreateRequest
+	var req SaveRequest
 	if err := httpx.DecodeJSON(w, r, &req); err != nil {
 		httpx.Error(w, http.StatusBadRequest, constant.CodeInvalidJSON, err.Error(), nil)
 		return
@@ -135,7 +135,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// SUCCESS CREATE SONG, WARNINGS DO NOT BLOCK SAVING BUT ARE SHOWN TO THE EDITOR
-	httpx.JSON(w, http.StatusCreated, NewCreateResponse(song, lyricsResult.Warnings))
+	httpx.JSON(w, http.StatusCreated, NewSaveResponse(song, lyricsResult.Warnings))
 }
 
 // validationDetails MERGES FIELD ERRORS AND LYRICS ERRORS INTO ONE DETAILS OBJECT

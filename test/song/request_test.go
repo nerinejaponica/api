@@ -11,8 +11,8 @@ import (
 )
 
 // validRequest IS THE SMALLEST REQUEST THAT PASSES VALIDATION
-func validRequest() song.CreateRequest {
-	return song.CreateRequest{Slug: "izayoi", TitleJA: "十六夜", Status: song.StatusDraft}
+func validRequest() song.SaveRequest {
+	return song.SaveRequest{Slug: "izayoi", TitleJA: "十六夜", Status: song.StatusDraft}
 }
 
 func strPtr(s string) *string { return &s }
@@ -36,7 +36,7 @@ func assertNoErrors(t *testing.T, errs map[string]string) {
 }
 
 func TestNormalize_TrimsRequiredText(t *testing.T) {
-	req := song.CreateRequest{Slug: "  izayoi ", TitleJA: " 十六夜  ", Status: " published "}
+	req := song.SaveRequest{Slug: "  izayoi ", TitleJA: " 十六夜  ", Status: " published "}
 
 	req.Normalize()
 
@@ -46,7 +46,7 @@ func TestNormalize_TrimsRequiredText(t *testing.T) {
 }
 
 func TestNormalize_EmptyStatusBecomesDraft(t *testing.T) {
-	req := song.CreateRequest{Slug: "izayoi", TitleJA: "十六夜", Status: "  "}
+	req := song.SaveRequest{Slug: "izayoi", TitleJA: "十六夜", Status: "  "}
 
 	req.Normalize()
 
@@ -209,7 +209,7 @@ func TestValidate_MediaLinksBareStringIsInvalid(t *testing.T) {
 }
 
 func TestValidate_EveryBrokenFieldIsReported(t *testing.T) {
-	req := song.CreateRequest{Slug: "Bad Slug", TitleJA: "", Status: "x", Year: int16Ptr(1800)}
+	req := song.SaveRequest{Slug: "Bad Slug", TitleJA: "", Status: "x", Year: int16Ptr(1800)}
 
 	errs := req.Validate()
 

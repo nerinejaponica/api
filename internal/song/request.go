@@ -11,8 +11,8 @@ import (
 	"github.com/nerinejaponica/api/internal/validate"
 )
 
-// CreateRequest USES POINTERS FOR OPTIONAL COLUMNS, SO "NOT SENT" DIFFERS FROM AN EMPTY STRING
-type CreateRequest struct {
+// SaveRequest IS THE BODY OF CREATE AND UPDATE, IT USES POINTERS FOR OPTIONAL COLUMNS, SO "NOT SENT" DIFFERS FROM AN EMPTY STRING
+type SaveRequest struct {
 	Slug        string            `json:"slug"`
 	TitleJA     string            `json:"title_ja"`
 	TitleRomaji *string           `json:"title_romaji"`
@@ -29,7 +29,7 @@ type CreateRequest struct {
 	Status      string            `json:"status"`
 }
 
-func (req *CreateRequest) Normalize() {
+func (req *SaveRequest) Normalize() {
 	// TRIM WHITESPACE FROM REQUIRED TEXT
 	req.Slug = strings.TrimSpace(req.Slug)
 	req.TitleJA = strings.TrimSpace(req.TitleJA)
@@ -51,7 +51,7 @@ func (req *CreateRequest) Normalize() {
 	}
 }
 
-func (req CreateRequest) Validate() map[string]string {
+func (req SaveRequest) Validate() map[string]string {
 	// COLLECT ERROR PER FIELD
 	errs := map[string]string{}
 	// VALIDATE SLUG
@@ -87,12 +87,12 @@ func (req CreateRequest) Validate() map[string]string {
 }
 
 // ValidateLyrics CHECKS THE LYRICS DOCUMENT AND FOOTNOTES, WARNINGS DO NOT BLOCK SAVING
-func (req CreateRequest) ValidateLyrics() lyrics.Result {
+func (req SaveRequest) ValidateLyrics() lyrics.Result {
 	return lyrics.Validate(req.LyricsDocument(), req.FootnoteList())
 }
 
 // LyricsDocument RETURNS THE SENT DOCUMENT, OR AN EMPTY ONE WHEN LYRICS ARE NOT SENT
-func (req CreateRequest) LyricsDocument() lyrics.Document {
+func (req SaveRequest) LyricsDocument() lyrics.Document {
 	doc := lyrics.Document{SchemaVersion: lyricsSchemaVersion}
 	if req.Lyrics != nil {
 		doc = *req.Lyrics
@@ -116,7 +116,7 @@ func (req CreateRequest) LyricsDocument() lyrics.Document {
 }
 
 // FootnoteList RETURNS THE SENT FOOTNOTES, OR AN EMPTY LIST WHEN NOT SENT
-func (req CreateRequest) FootnoteList() []lyrics.Footnote {
+func (req SaveRequest) FootnoteList() []lyrics.Footnote {
 	if req.Footnotes == nil {
 		return []lyrics.Footnote{}
 	}

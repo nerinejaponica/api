@@ -101,7 +101,7 @@ func (s *Service) GetByID(ctx context.Context, id int64) (DetailResponse, error)
 	return toDetail(row), nil
 }
 
-func (s *Service) Create(ctx context.Context, req CreateRequest) (DetailResponse, error) {
+func (s *Service) Create(ctx context.Context, req SaveRequest) (DetailResponse, error) {
 	// SET PUBLISHED TIME ONLY WHEN STATUS IS PUBLISHED
 	var publishedAt *time.Time
 	if req.Status == StatusPublished {

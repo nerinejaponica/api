@@ -195,7 +195,7 @@ func TestCreate_DraftHasNoPublishedAt(t *testing.T) {
 			return db.Song{ID: 1, Slug: arg.Slug, TitleJa: arg.TitleJa, Status: arg.Status}, nil
 		})
 
-	got, err := svc.Create(context.Background(), song.CreateRequest{Slug: "izayoi", TitleJA: "十六夜", Status: song.StatusDraft})
+	got, err := svc.Create(context.Background(), song.SaveRequest{Slug: "izayoi", TitleJA: "十六夜", Status: song.StatusDraft})
 
 	if err != nil {
 		t.Fatalf("err = %v, want nil", err)
@@ -215,7 +215,7 @@ func TestCreate_PublishedSetsPublishedAtToNow(t *testing.T) {
 		})
 	before := time.Now().UTC().Add(-time.Second)
 
-	_, err := svc.Create(context.Background(), song.CreateRequest{Slug: "izayoi", TitleJA: "十六夜", Status: song.StatusPublished})
+	_, err := svc.Create(context.Background(), song.SaveRequest{Slug: "izayoi", TitleJA: "十六夜", Status: song.StatusPublished})
 
 	if err != nil {
 		t.Fatalf("err = %v, want nil", err)
@@ -229,7 +229,7 @@ func TestCreate_UniqueViolationBecomesSlugTaken(t *testing.T) {
 	svc, querier := newService(t)
 	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).Return(db.Song{}, &pgconn.PgError{Code: "23505"})
 
-	_, err := svc.Create(context.Background(), song.CreateRequest{Slug: "izayoi", TitleJA: "十六夜", Status: song.StatusDraft})
+	_, err := svc.Create(context.Background(), song.SaveRequest{Slug: "izayoi", TitleJA: "十六夜", Status: song.StatusDraft})
 
 	if !errors.Is(err, song.ErrSlugTaken) {
 		t.Errorf("err = %v, want ErrSlugTaken", err)
@@ -241,7 +241,7 @@ func TestCreate_OtherDatabaseErrorIsWrappedNotSlugTaken(t *testing.T) {
 	dbErr := errors.New("connection lost")
 	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).Return(db.Song{}, dbErr)
 
-	_, err := svc.Create(context.Background(), song.CreateRequest{Slug: "izayoi", TitleJA: "十六夜", Status: song.StatusDraft})
+	_, err := svc.Create(context.Background(), song.SaveRequest{Slug: "izayoi", TitleJA: "十六夜", Status: song.StatusDraft})
 
 	if !errors.Is(err, dbErr) || errors.Is(err, song.ErrSlugTaken) {
 		t.Errorf("err = %v, want it to wrap %v and not be ErrSlugTaken", err, dbErr)
@@ -409,7 +409,7 @@ func TestCreate_JSONColumnsDefaultToEmptyValues(t *testing.T) {
 			return db.Song{ID: 1, Slug: arg.Slug, Status: arg.Status}, nil
 		})
 
-	_, err := svc.Create(context.Background(), song.CreateRequest{Slug: "izayoi", TitleJA: "十六夜", Status: song.StatusDraft})
+	_, err := svc.Create(context.Background(), song.SaveRequest{Slug: "izayoi", TitleJA: "十六夜", Status: song.StatusDraft})
 
 	if err != nil {
 		t.Fatalf("err = %v, want nil", err)
