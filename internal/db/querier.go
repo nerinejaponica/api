@@ -20,7 +20,8 @@ type Querier interface {
 	CreateArtist(ctx context.Context, arg CreateArtistParams) (Artist, error)
 	CreateLiterature(ctx context.Context, arg CreateLiteratureParams) (Literature, error)
 	CreatePost(ctx context.Context, arg CreatePostParams) (Post, error)
-	CreateSong(ctx context.Context, arg CreateSongParams) (CreateSongRow, error)
+	// Kolom opsional NULL jika tidak diisi; media_links, lyrics, footnotes wajib diisi (default ditentukan di Go).
+	CreateSong(ctx context.Context, arg CreateSongParams) (Song, error)
 	CreateSource(ctx context.Context, arg CreateSourceParams) (Source, error)
 	CreateTag(ctx context.Context, arg CreateTagParams) (Tag, error)
 	DeleteLiterature(ctx context.Context, id int64) (int64, error)

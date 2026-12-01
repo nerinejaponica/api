@@ -188,9 +188,9 @@ func TestCreate_DraftHasNoPublishedAt(t *testing.T) {
 	svc, querier := newService(t)
 	var sent db.CreateSongParams
 	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).DoAndReturn(
-		func(_ context.Context, arg db.CreateSongParams) (db.CreateSongRow, error) {
+		func(_ context.Context, arg db.CreateSongParams) (db.Song, error) {
 			sent = arg
-			return db.CreateSongRow{ID: 1, Slug: arg.Slug, TitleJa: arg.TitleJa, Status: arg.Status}, nil
+			return db.Song{ID: 1, Slug: arg.Slug, TitleJa: arg.TitleJa, Status: arg.Status}, nil
 		})
 
 	got, err := svc.Create(context.Background(), song.CreateRequest{Slug: "izayoi", TitleJA: "十六夜", Status: song.StatusDraft})
@@ -207,9 +207,9 @@ func TestCreate_PublishedSetsPublishedAtToNow(t *testing.T) {
 	svc, querier := newService(t)
 	var sent db.CreateSongParams
 	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).DoAndReturn(
-		func(_ context.Context, arg db.CreateSongParams) (db.CreateSongRow, error) {
+		func(_ context.Context, arg db.CreateSongParams) (db.Song, error) {
 			sent = arg
-			return db.CreateSongRow{ID: 1, Slug: arg.Slug, Status: arg.Status, PublishedAt: arg.PublishedAt}, nil
+			return db.Song{ID: 1, Slug: arg.Slug, Status: arg.Status, PublishedAt: arg.PublishedAt}, nil
 		})
 	before := time.Now().UTC().Add(-time.Second)
 
@@ -225,7 +225,7 @@ func TestCreate_PublishedSetsPublishedAtToNow(t *testing.T) {
 
 func TestCreate_UniqueViolationBecomesSlugTaken(t *testing.T) {
 	svc, querier := newService(t)
-	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).Return(db.CreateSongRow{}, &pgconn.PgError{Code: "23505"})
+	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).Return(db.Song{}, &pgconn.PgError{Code: "23505"})
 
 	_, err := svc.Create(context.Background(), song.CreateRequest{Slug: "izayoi", TitleJA: "十六夜", Status: song.StatusDraft})
 
@@ -237,7 +237,7 @@ func TestCreate_UniqueViolationBecomesSlugTaken(t *testing.T) {
 func TestCreate_OtherDatabaseErrorIsWrappedNotSlugTaken(t *testing.T) {
 	svc, querier := newService(t)
 	dbErr := errors.New("connection lost")
-	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).Return(db.CreateSongRow{}, dbErr)
+	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).Return(db.Song{}, dbErr)
 
 	_, err := svc.Create(context.Background(), song.CreateRequest{Slug: "izayoi", TitleJA: "十六夜", Status: song.StatusDraft})
 
@@ -395,5 +395,27 @@ func TestGetByID_DatabaseErrorIsWrapped(t *testing.T) {
 
 	if !errors.Is(err, dbErr) || errors.Is(err, song.ErrNotFound) {
 		t.Errorf("err = %v, want a wrapped database error, not ErrNotFound", err)
+	}
+}
+
+func TestCreate_JSONColumnsDefaultToEmptyValues(t *testing.T) {
+	svc, querier := newService(t)
+	var sent db.CreateSongParams
+	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, arg db.CreateSongParams) (db.Song, error) {
+			sent = arg
+			return db.Song{ID: 1, Slug: arg.Slug, Status: arg.Status}, nil
+		})
+
+	_, err := svc.Create(context.Background(), song.CreateRequest{Slug: "izayoi", TitleJA: "十六夜", Status: song.StatusDraft})
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if string(sent.MediaLinks) != `{}` || string(sent.Footnotes) != `[]` {
+		t.Errorf("media_links/footnotes = %s/%s, want {} and []", sent.MediaLinks, sent.Footnotes)
+	}
+	if string(sent.Lyrics) != `{"schemaVersion":1,"stanzas":[]}` {
+		t.Errorf("lyrics = %s, want an empty lyrics document", sent.Lyrics)
 	}
 }
