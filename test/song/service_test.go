@@ -14,7 +14,9 @@ import (
 
 	"github.com/nerinejaponica/api/internal/db"
 	"github.com/nerinejaponica/api/internal/httpx"
+	"github.com/nerinejaponica/api/internal/lyrics"
 	"github.com/nerinejaponica/api/internal/song"
+	"github.com/nerinejaponica/api/test/fixture"
 	"github.com/nerinejaponica/api/test/mock"
 )
 
@@ -417,5 +419,115 @@ func TestCreate_JSONColumnsDefaultToEmptyValues(t *testing.T) {
 	}
 	if string(sent.Lyrics) != `{"schemaVersion":1,"stanzas":[]}` {
 		t.Errorf("lyrics = %s, want an empty lyrics document", sent.Lyrics)
+	}
+}
+
+func TestCreate_MapsOptionalColumnsToQuery(t *testing.T) {
+	svc, querier := newService(t)
+	var sent db.CreateSongParams
+	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, arg db.CreateSongParams) (db.Song, error) {
+			sent = arg
+			return db.Song{ID: 1, Slug: arg.Slug, Status: arg.Status}, nil
+		})
+	req := validRequest()
+	req.TitleRomaji = strPtr("Izayoi")
+	req.TitleID = strPtr("Malam Keenam Belas")
+	req.CoverURL = strPtr("https://example.com/cover.jpg")
+	req.Year = int16Ptr(2020)
+	req.Album = strPtr("Album")
+	req.Description = strPtr("Deskripsi")
+	req.Lyricist = strPtr("Penulis")
+	req.Composer = strPtr("Komposer")
+
+	_, err := svc.Create(context.Background(), req)
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if sent.TitleRomaji.String != "Izayoi" || sent.TitleID.String != "Malam Keenam Belas" || sent.CoverUrl.String != "https://example.com/cover.jpg" {
+		t.Errorf("titles/cover = %+v/%+v/%+v, want them passed on", sent.TitleRomaji, sent.TitleID, sent.CoverUrl)
+	}
+	if sent.Album.String != "Album" || sent.Description.String != "Deskripsi" || sent.Lyricist.String != "Penulis" || sent.Composer.String != "Komposer" {
+		t.Errorf("album/description/lyricist/composer = %+v/%+v/%+v/%+v, want them passed on", sent.Album, sent.Description, sent.Lyricist, sent.Composer)
+	}
+	if !sent.Year.Valid || sent.Year.Int16 != 2020 {
+		t.Errorf("year = %+v, want 2020", sent.Year)
+	}
+}
+
+func TestCreate_NotSentOptionalColumnsAreNull(t *testing.T) {
+	svc, querier := newService(t)
+	var sent db.CreateSongParams
+	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, arg db.CreateSongParams) (db.Song, error) {
+			sent = arg
+			return db.Song{ID: 1, Slug: arg.Slug, Status: arg.Status}, nil
+		})
+
+	_, _ = svc.Create(context.Background(), validRequest())
+
+	if sent.TitleRomaji.Valid || sent.TitleID.Valid || sent.CoverUrl.Valid || sent.Album.Valid || sent.Year.Valid {
+		t.Errorf("params = %+v, want NULL for every optional column", sent)
+	}
+}
+
+func TestCreate_SendsMediaLinksAsGiven(t *testing.T) {
+	svc, querier := newService(t)
+	var sent db.CreateSongParams
+	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, arg db.CreateSongParams) (db.Song, error) {
+			sent = arg
+			return db.Song{ID: 1, Slug: arg.Slug, Status: arg.Status}, nil
+		})
+	req := validRequest()
+	req.MediaLinks = json.RawMessage(`{"youtube":"https://youtu.be/x"}`)
+
+	_, _ = svc.Create(context.Background(), req)
+
+	if string(sent.MediaLinks) != `{"youtube":"https://youtu.be/x"}` {
+		t.Errorf("media_links = %s, want the sent object", sent.MediaLinks)
+	}
+}
+
+func TestCreate_SendsLyricsAndFootnotesAsJSON(t *testing.T) {
+	svc, querier := newService(t)
+	var sent db.CreateSongParams
+	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, arg db.CreateSongParams) (db.Song, error) {
+			sent = arg
+			return db.Song{ID: 1, Slug: arg.Slug, Status: arg.Status}, nil
+		})
+	req := validRequest()
+	doc := fixture.Doc(fixture.TextStanza("あ[^1]", "a", "uji"))
+	req.Lyrics = &doc
+	req.Footnotes = []lyrics.Footnote{{ID: 1, Text: "catatan"}}
+
+	_, _ = svc.Create(context.Background(), req)
+
+	wantLyrics := `{"schemaVersion":1,"stanzas":[{"lines":[{"ja":"あ[^1]","romaji":"a"}],"translations":[{"span":1,"text":"uji"}]}]}`
+	if string(sent.Lyrics) != wantLyrics {
+		t.Errorf("lyrics = %s, want %s", sent.Lyrics, wantLyrics)
+	}
+	if string(sent.Footnotes) != `[{"id":1,"text":"catatan"}]` {
+		t.Errorf("footnotes = %s, want the sent footnote", sent.Footnotes)
+	}
+}
+
+func TestCreate_ReturnsTheSavedRow(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).Return(db.Song{
+		ID: 9, Slug: "izayoi", TitleJa: "十六夜", Status: "draft",
+		Album:  pgtype.Text{String: "Album", Valid: true},
+		Lyrics: json.RawMessage(`{"schemaVersion":1,"stanzas":[]}`),
+	}, nil)
+
+	got, err := svc.Create(context.Background(), validRequest())
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if got.ID != 9 || got.Slug != "izayoi" || got.Album == nil || *got.Album != "Album" {
+		t.Errorf("got %+v, want the saved row mapped to a detail response", got)
 	}
 }
