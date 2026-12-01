@@ -1,6 +1,7 @@
 package httpx
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +13,9 @@ import (
 )
 
 const maxBodyBytes = 1024 * 1024
+
+// StatusClientClosedRequest IS NOT AN OFFICIAL HTTP STATUS, NGINX USES IT WHEN THE CLIENT LEAVES BEFORE THE ANSWER
+const StatusClientClosedRequest = 499
 
 type ErrorBody struct {
 	Code    string `json:"code"`
@@ -39,6 +43,12 @@ func Error(w http.ResponseWriter, status int, code, message string, details any)
 
 // LOG THE ERROR DETAIL ONLY, NEVER SEND IT TO THE CLIENT
 func InternalError(w http.ResponseWriter, r *http.Request, err error) {
+	// CLIENT LEFT BEFORE THE ANSWER, NOT A SERVER FAULT AND NOBODY IS WAITING FOR A BODY
+	if errors.Is(err, context.Canceled) {
+		slog.Info("request canceled by client", "method", r.Method, "path", r.URL.Path)
+		w.WriteHeader(StatusClientClosedRequest)
+		return
+	}
 	slog.Error("internal error", "method", r.Method, "path", r.URL.Path, "err", err)
 	Error(w, http.StatusInternalServerError, constant.CodeInternalError, constant.MsgInternalError, nil)
 }
