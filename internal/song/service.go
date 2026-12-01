@@ -64,6 +64,42 @@ func (s *Service) GetPublishedBySlug(ctx context.Context, slug string) (DetailRe
 	return toDetail(row), nil
 }
 
+func (s *Service) ListAdmin(ctx context.Context, page httpx.Page) (httpx.ListResponse[Response], error) {
+	// BUILD QUERY PARAMS, FETCH ONE EXTRA ROW TO KNOW IF ANOTHER PAGE EXISTS
+	params := db.ListAdminSongsParams{PageSize: int32(page.Limit + 1)}
+	if page.Cursor != nil {
+		params.CursorID = pgtype.Int8{Int64: page.Cursor.ID, Valid: true}
+	}
+
+	// GET SONGS OF ALL STATUSES FROM DATABASE
+	rows, err := s.q.ListAdminSongs(ctx, params)
+	if err != nil {
+		return httpx.ListResponse[Response]{}, fmt.Errorf("list admin songs: %w", err)
+	}
+	// MAP ROWS INTO RESPONSES
+	items := make([]Response, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, toResponse(row))
+	}
+	// CUT THE EXTRA ROW AND BUILD THE NEXT CURSOR FROM ID ONLY
+	return httpx.NewListResponse(items, page.Limit, func(r Response) httpx.Cursor {
+		return httpx.Cursor{ID: r.ID}
+	}), nil
+}
+
+func (s *Service) GetByID(ctx context.Context, id int64) (DetailResponse, error) {
+	// GET SONG OF ANY STATUS FROM DATABASE
+	row, err := s.q.GetSongByID(ctx, id)
+	// TREAT NO ROWS AS NOT FOUND
+	if errors.Is(err, pgx.ErrNoRows) {
+		return DetailResponse{}, ErrNotFound
+	}
+	if err != nil {
+		return DetailResponse{}, fmt.Errorf("get song by id: %w", err)
+	}
+	return toDetail(row), nil
+}
+
 func (s *Service) Create(ctx context.Context, req CreateRequest) (Response, error) {
 	// SET PUBLISHED TIME ONLY WHEN STATUS IS PUBLISHED
 	var publishedAt *time.Time
