@@ -2,12 +2,14 @@ package middleware_test
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/nerinejaponica/api/internal/httpx"
 	"github.com/nerinejaponica/api/internal/middleware"
 )
 
@@ -58,5 +60,18 @@ func TestLogger_PassesResponseThroughUnchanged(t *testing.T) {
 
 	if rec.Code != http.StatusTeapot {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusTeapot)
+	}
+}
+
+func TestLogger_CanceledRequestIsLoggedWith499(t *testing.T) {
+	logs := captureLogs(t)
+	handler := middleware.Logger(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		httpx.InternalError(w, r, context.Canceled)
+	}))
+
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/api/admin/songs", nil))
+
+	if !strings.Contains(logs.String(), "status=499") {
+		t.Errorf("logs = %s, want status=499", logs.String())
 	}
 }

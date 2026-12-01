@@ -1,8 +1,12 @@
 package httpx_test
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -89,6 +93,52 @@ func TestInternalError_HidesCauseFromClient(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), constant.CodeInternalError) {
 		t.Errorf("body = %s, want code %s", rec.Body.String(), constant.CodeInternalError)
+	}
+}
+
+// captureLogs REDIRECTS slog INTO A BUFFER FOR THE DURATION OF THE TEST
+func captureLogs(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var buf bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	return &buf
+}
+
+func TestInternalError_CanceledRequestIsNotAServerError(t *testing.T) {
+	logs := captureLogs(t)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/admin/songs", nil)
+
+	httpx.InternalError(rec, req, fmt.Errorf("list admin songs: %w", context.Canceled))
+
+	if rec.Code != httpx.StatusClientClosedRequest {
+		t.Errorf("status = %d, want %d", rec.Code, httpx.StatusClientClosedRequest)
+	}
+	if rec.Body.Len() != 0 {
+		t.Errorf("body = %q, want none because the client already left", rec.Body.String())
+	}
+	if strings.Contains(logs.String(), "level=ERROR") {
+		t.Errorf("logs = %s, want no ERROR for a canceled request", logs.String())
+	}
+	if !strings.Contains(logs.String(), "request canceled by client") {
+		t.Errorf("logs = %s, want an info line about the canceled request", logs.String())
+	}
+}
+
+func TestInternalError_DeadlineExceededIsStillAServerError(t *testing.T) {
+	logs := captureLogs(t)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/admin/songs", nil)
+
+	httpx.InternalError(rec, req, fmt.Errorf("list admin songs: %w", context.DeadlineExceeded))
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500 because a slow query is our problem", rec.Code)
+	}
+	if !strings.Contains(logs.String(), "level=ERROR") {
+		t.Errorf("logs = %s, want an ERROR line", logs.String())
 	}
 }
 
