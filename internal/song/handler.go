@@ -3,6 +3,7 @@ package song
 import (
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/nerinejaponica/api/internal/constant"
@@ -22,6 +23,13 @@ func (h *Handler) Routes() chi.Router {
 	r.Get("/", h.list)
 	r.Get("/{slug}", h.detail)
 	r.Post("/", h.create)
+	return r
+}
+
+func (h *Handler) AdminRoutes() chi.Router {
+	r := chi.NewRouter()
+	r.Get("/", h.listAdmin)
+	r.Get("/{id}", h.detailAdmin)
 	return r
 }
 
@@ -46,6 +54,46 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
 	// GET PUBLISHED SONG BY SLUG
 	song, err := h.svc.GetPublishedBySlug(r.Context(), chi.URLParam(r, "slug"))
+	switch {
+	case errors.Is(err, ErrNotFound):
+		httpx.Error(w, http.StatusNotFound, constant.CodeNotFound, constant.MsgSongNotFound, nil)
+		return
+	case err != nil:
+		httpx.InternalError(w, r, err)
+		return
+	}
+	// SUCCESS GET SONG
+	httpx.JSON(w, http.StatusOK, song)
+}
+
+func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
+	// PARSE LIMIT AND CURSOR
+	page, errs := httpx.ParsePage(r)
+	if len(errs) > 0 {
+		httpx.Error(w, http.StatusBadRequest, constant.CodeInvalidQuery, constant.MsgQueryInvalid, errs)
+		return
+	}
+
+	// GET SONGS OF ALL STATUSES
+	songs, err := h.svc.ListAdmin(r.Context(), page)
+	if err != nil {
+		httpx.InternalError(w, r, err)
+		return
+	}
+	// SUCCESS GET SONGS
+	httpx.JSON(w, http.StatusOK, songs)
+}
+
+func (h *Handler) detailAdmin(w http.ResponseWriter, r *http.Request) {
+	// PARSE ID FROM PATH, A REAL ID IS A POSITIVE WHOLE NUMBER
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || id < 1 {
+		httpx.Error(w, http.StatusBadRequest, constant.CodeInvalidQuery, constant.MsgQueryInvalid, map[string]string{"id": constant.MsgIDInvalid})
+		return
+	}
+
+	// GET SONG BY ID, ANY STATUS
+	song, err := h.svc.GetByID(r.Context(), id)
 	switch {
 	case errors.Is(err, ErrNotFound):
 		httpx.Error(w, http.StatusNotFound, constant.CodeNotFound, constant.MsgSongNotFound, nil)

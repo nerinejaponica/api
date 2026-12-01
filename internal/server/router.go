@@ -62,6 +62,7 @@ func New(ctx context.Context) (*Server, error) {
 	r.Route("/api", func(r chi.Router) {
 		r.Get("/health", healthHandler.Get)
 		r.Mount("/songs", songHandler.Routes())
+		r.Mount("/admin/songs", songHandler.AdminRoutes())
 	})
 
 	return &Server{router: r, pool: pool}, nil
