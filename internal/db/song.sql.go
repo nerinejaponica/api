@@ -7,46 +7,82 @@ package db
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const createSong = `-- name: CreateSong :one
-INSERT INTO songs (slug, title_ja, status, published_at)
-VALUES ($1, $2, $3, $4)
-RETURNING id, slug, title_ja, status, published_at
+INSERT INTO songs (
+  slug, title_ja, title_romaji, title_id, cover_url, year, album, description, lyricist, composer,
+  media_links, lyrics, footnotes, status, published_at
+)
+VALUES (
+  $1, $2, $3, $4, $5,
+  $6, $7, $8, $9, $10,
+  $11::jsonb, $12::jsonb, $13::jsonb,
+  $14, $15
+)
+RETURNING id, slug, title_ja, status, published_at, title_romaji, title_id, cover_url, year, album, description, lyricist, composer, media_links, lyrics, footnotes, updated_at
 `
 
 type CreateSongParams struct {
 	Slug        string
 	TitleJa     string
+	TitleRomaji pgtype.Text
+	TitleID     pgtype.Text
+	CoverUrl    pgtype.Text
+	Year        pgtype.Int2
+	Album       pgtype.Text
+	Description pgtype.Text
+	Lyricist    pgtype.Text
+	Composer    pgtype.Text
+	MediaLinks  json.RawMessage
+	Lyrics      json.RawMessage
+	Footnotes   json.RawMessage
 	Status      string
 	PublishedAt *time.Time
 }
 
-type CreateSongRow struct {
-	ID          int64
-	Slug        string
-	TitleJa     string
-	Status      string
-	PublishedAt *time.Time
-}
-
-func (q *Queries) CreateSong(ctx context.Context, arg CreateSongParams) (CreateSongRow, error) {
+// Kolom opsional NULL jika tidak diisi; media_links, lyrics, footnotes wajib diisi (default ditentukan di Go).
+func (q *Queries) CreateSong(ctx context.Context, arg CreateSongParams) (Song, error) {
 	row := q.db.QueryRow(ctx, createSong,
 		arg.Slug,
 		arg.TitleJa,
+		arg.TitleRomaji,
+		arg.TitleID,
+		arg.CoverUrl,
+		arg.Year,
+		arg.Album,
+		arg.Description,
+		arg.Lyricist,
+		arg.Composer,
+		arg.MediaLinks,
+		arg.Lyrics,
+		arg.Footnotes,
 		arg.Status,
 		arg.PublishedAt,
 	)
-	var i CreateSongRow
+	var i Song
 	err := row.Scan(
 		&i.ID,
 		&i.Slug,
 		&i.TitleJa,
 		&i.Status,
 		&i.PublishedAt,
+		&i.TitleRomaji,
+		&i.TitleID,
+		&i.CoverUrl,
+		&i.Year,
+		&i.Album,
+		&i.Description,
+		&i.Lyricist,
+		&i.Composer,
+		&i.MediaLinks,
+		&i.Lyrics,
+		&i.Footnotes,
+		&i.UpdatedAt,
 	)
 	return i, err
 }

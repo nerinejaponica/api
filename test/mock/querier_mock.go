@@ -173,10 +173,10 @@ func (mr *MockQuerierMockRecorder) CreatePost(ctx, arg any) *gomock.Call {
 }
 
 // CreateSong mocks base method.
-func (m *MockQuerier) CreateSong(ctx context.Context, arg db.CreateSongParams) (db.CreateSongRow, error) {
+func (m *MockQuerier) CreateSong(ctx context.Context, arg db.CreateSongParams) (db.Song, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "CreateSong", ctx, arg)
-	ret0, _ := ret[0].(db.CreateSongRow)
+	ret0, _ := ret[0].(db.Song)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }

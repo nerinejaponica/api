@@ -100,7 +100,7 @@ func (s *Service) GetByID(ctx context.Context, id int64) (DetailResponse, error)
 	return toDetail(row), nil
 }
 
-func (s *Service) Create(ctx context.Context, req CreateRequest) (Response, error) {
+func (s *Service) Create(ctx context.Context, req CreateRequest) (DetailResponse, error) {
 	// SET PUBLISHED TIME ONLY WHEN STATUS IS PUBLISHED
 	var publishedAt *time.Time
 	if req.Status == StatusPublished {
@@ -112,18 +112,20 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (Response, erro
 	row, err := s.q.CreateSong(ctx, db.CreateSongParams{
 		Slug:        req.Slug,
 		TitleJa:     req.TitleJA,
+		MediaLinks:  []byte(emptyMediaLinks),
+		Lyrics:      []byte(emptyLyrics),
+		Footnotes:   []byte(emptyFootnotes),
 		Status:      req.Status,
 		PublishedAt: publishedAt,
 	})
 	// TREAT UNIQUE VIOLATION AS SLUG TAKEN
 	if isUniqueViolation(err) {
-		return Response{}, ErrSlugTaken
+		return DetailResponse{}, ErrSlugTaken
 	}
 	if err != nil {
-		return Response{}, fmt.Errorf("create song: %w", err)
+		return DetailResponse{}, fmt.Errorf("create song: %w", err)
 	}
-	// CREATE ROW AND ADMIN LIST ROW HAVE THE SAME COLUMNS, SO CONVERT IT
-	return toResponse(db.ListAdminSongsRow(row)), nil
+	return toDetail(row), nil
 }
 
 func isUniqueViolation(err error) bool {
