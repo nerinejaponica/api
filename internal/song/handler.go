@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/nerinejaponica/api/internal/constant"
 	"github.com/nerinejaponica/api/internal/httpx"
+	"github.com/nerinejaponica/api/internal/lyrics"
 )
 
 type Handler struct {
@@ -22,7 +23,6 @@ func (h *Handler) Routes() chi.Router {
 	r := chi.NewRouter()
 	r.Get("/", h.list)
 	r.Get("/{slug}", h.detail)
-	r.Post("/", h.create)
 	return r
 }
 
@@ -30,6 +30,7 @@ func (h *Handler) AdminRoutes() chi.Router {
 	r := chi.NewRouter()
 	r.Get("/", h.listAdmin)
 	r.Get("/{id}", h.detailAdmin)
+	r.Post("/", h.create)
 	return r
 }
 
@@ -114,10 +115,12 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// NORMALIZE AND VALIDATE REQUEST
+	// NORMALIZE AND VALIDATE REQUEST, LYRICS ERRORS ARE REPORTED TOGETHER WITH FIELD ERRORS
 	req.Normalize()
-	if errs := req.Validate(); len(errs) > 0 {
-		httpx.Error(w, http.StatusUnprocessableEntity, constant.CodeValidationFailed, constant.MsgSongInvalid, errs)
+	errs := req.Validate()
+	lyricsResult := req.ValidateLyrics()
+	if len(errs) > 0 || !lyricsResult.OK() {
+		httpx.Error(w, http.StatusUnprocessableEntity, constant.CodeValidationFailed, constant.MsgSongInvalid, validationDetails(errs, lyricsResult))
 		return
 	}
 
@@ -131,6 +134,19 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		httpx.InternalError(w, r, err)
 		return
 	}
-	// SUCCESS CREATE SONG
-	httpx.JSON(w, http.StatusCreated, song)
+	// SUCCESS CREATE SONG, WARNINGS DO NOT BLOCK SAVING BUT ARE SHOWN TO THE EDITOR
+	httpx.JSON(w, http.StatusCreated, NewCreateResponse(song, lyricsResult.Warnings))
+}
+
+// validationDetails MERGES FIELD ERRORS AND LYRICS ERRORS INTO ONE DETAILS OBJECT
+func validationDetails(errs map[string]string, result lyrics.Result) map[string]any {
+	details := make(map[string]any, len(errs)+1)
+	for field, msg := range errs {
+		details[field] = msg
+	}
+	// LYRICS ERRORS KEEP THEIR PATH SO THE EDITOR CAN POINT AT THE LINE
+	if !result.OK() {
+		details["lyrics"] = result.Errors
+	}
+	return details
 }
