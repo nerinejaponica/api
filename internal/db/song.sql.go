@@ -82,6 +82,85 @@ func (q *Queries) GetPublishedSongBySlug(ctx context.Context, slug string) (Song
 	return i, err
 }
 
+const getSongByID = `-- name: GetSongByID :one
+SELECT id, slug, title_ja, status, published_at, title_romaji, title_id, cover_url, year, album, description, lyricist, composer, media_links, lyrics, footnotes, updated_at
+FROM songs
+WHERE id = $1
+`
+
+func (q *Queries) GetSongByID(ctx context.Context, id int64) (Song, error) {
+	row := q.db.QueryRow(ctx, getSongByID, id)
+	var i Song
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.TitleJa,
+		&i.Status,
+		&i.PublishedAt,
+		&i.TitleRomaji,
+		&i.TitleID,
+		&i.CoverUrl,
+		&i.Year,
+		&i.Album,
+		&i.Description,
+		&i.Lyricist,
+		&i.Composer,
+		&i.MediaLinks,
+		&i.Lyrics,
+		&i.Footnotes,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const listAdminSongs = `-- name: ListAdminSongs :many
+SELECT id, slug, title_ja, status, published_at
+FROM songs
+WHERE $1::bigint IS NULL OR id < $1::bigint
+ORDER BY id DESC
+LIMIT $2
+`
+
+type ListAdminSongsParams struct {
+	CursorID pgtype.Int8
+	PageSize int32
+}
+
+type ListAdminSongsRow struct {
+	ID          int64
+	Slug        string
+	TitleJa     string
+	Status      string
+	PublishedAt *time.Time
+}
+
+// Keyset: urutan id DESC (terbaru dibuat dulu), semua status; ambil page_size (limit+1) baris setelah cursor.
+func (q *Queries) ListAdminSongs(ctx context.Context, arg ListAdminSongsParams) ([]ListAdminSongsRow, error) {
+	rows, err := q.db.Query(ctx, listAdminSongs, arg.CursorID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAdminSongsRow
+	for rows.Next() {
+		var i ListAdminSongsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Slug,
+			&i.TitleJa,
+			&i.Status,
+			&i.PublishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPublishedSongs = `-- name: ListPublishedSongs :many
 SELECT id, slug, title_ja, status, published_at
 FROM songs
@@ -118,48 +197,6 @@ func (q *Queries) ListPublishedSongs(ctx context.Context, arg ListPublishedSongs
 	var items []ListPublishedSongsRow
 	for rows.Next() {
 		var i ListPublishedSongsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Slug,
-			&i.TitleJa,
-			&i.Status,
-			&i.PublishedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listSongs = `-- name: ListSongs :many
-SELECT id, slug, title_ja, status, published_at
-FROM songs
-ORDER BY published_at DESC NULLS LAST, id DESC
-LIMIT 50
-`
-
-type ListSongsRow struct {
-	ID          int64
-	Slug        string
-	TitleJa     string
-	Status      string
-	PublishedAt *time.Time
-}
-
-// Belum dipakai handler; diganti list admin (semua status, paginasi) di NJ-004.
-func (q *Queries) ListSongs(ctx context.Context) ([]ListSongsRow, error) {
-	rows, err := q.db.Query(ctx, listSongs)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListSongsRow
-	for rows.Next() {
-		var i ListSongsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Slug,

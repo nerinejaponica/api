@@ -38,7 +38,7 @@ type DetailResponse struct {
 }
 
 // MAP DATABASE MODEL INTO API RESPONSE
-func toResponse(s db.ListSongsRow) Response {
+func toResponse(s db.ListAdminSongsRow) Response {
 	return Response{
 		ID:          s.ID,
 		Slug:        s.Slug,

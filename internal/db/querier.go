@@ -30,8 +30,11 @@ type Querier interface {
 	GetLiteratureBySlug(ctx context.Context, slug string) (Literature, error)
 	GetPostBySlug(ctx context.Context, slug string) (Post, error)
 	GetPublishedSongBySlug(ctx context.Context, slug string) (Song, error)
+	GetSongByID(ctx context.Context, id int64) (Song, error)
 	GetSourceBySlug(ctx context.Context, slug string) (Source, error)
 	GetTagBySlug(ctx context.Context, slug string) (Tag, error)
+	// Keyset: urutan id DESC (terbaru dibuat dulu), semua status; ambil page_size (limit+1) baris setelah cursor.
+	ListAdminSongs(ctx context.Context, arg ListAdminSongsParams) ([]ListAdminSongsRow, error)
 	ListArtists(ctx context.Context) ([]Artist, error)
 	ListLiterature(ctx context.Context) ([]ListLiteratureRow, error)
 	ListLiteratureTags(ctx context.Context, literatureID pgtype.Int8) ([]Tag, error)
@@ -43,8 +46,6 @@ type Querier interface {
 	ListSongArtists(ctx context.Context, songID int64) ([]Artist, error)
 	ListSongSources(ctx context.Context, songID int64) ([]Source, error)
 	ListSongTags(ctx context.Context, songID pgtype.Int8) ([]Tag, error)
-	// Belum dipakai handler; diganti list admin (semua status, paginasi) di NJ-004.
-	ListSongs(ctx context.Context) ([]ListSongsRow, error)
 	ListSources(ctx context.Context) ([]Source, error)
 	ListTags(ctx context.Context) ([]Tag, error)
 	UpsertSiteSetting(ctx context.Context, arg UpsertSiteSettingParams) (SiteSetting, error)
