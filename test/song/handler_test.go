@@ -1,18 +1,22 @@
 package song_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"go.uber.org/mock/gomock"
 
 	"github.com/nerinejaponica/api/internal/db"
 	"github.com/nerinejaponica/api/internal/httpx"
+	"github.com/nerinejaponica/api/internal/lyrics"
 	"github.com/nerinejaponica/api/internal/song"
 	"github.com/nerinejaponica/api/test/mock"
 )
@@ -29,6 +33,40 @@ func newAdminHandler(t *testing.T) (http.Handler, *mock.MockQuerier) {
 	t.Helper()
 	svc, querier := newService(t)
 	return song.NewHandler(svc).AdminRoutes(), querier
+}
+
+// post SENDS ONE POST REQUEST WITH A JSON BODY AND RETURNS THE RECORDED RESPONSE
+func post(h http.Handler, target, body string) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, target, strings.NewReader(body)))
+	return rec
+}
+
+// expectCreateEcho MAKES THE MOCKED DATABASE SAVE EXACTLY WHAT IT RECEIVES AND REPORTS THE PARAMS
+func expectCreateEcho(querier *mock.MockQuerier, sent *db.CreateSongParams) {
+	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, arg db.CreateSongParams) (db.Song, error) {
+			*sent = arg
+			return db.Song{
+				ID: 1, Slug: arg.Slug, TitleJa: arg.TitleJa, Status: arg.Status, Album: arg.Album,
+				MediaLinks: arg.MediaLinks, Lyrics: arg.Lyrics, Footnotes: arg.Footnotes,
+			}, nil
+		})
+}
+
+// errorDetails DECODES THE details OBJECT OF AN ERROR RESPONSE
+func errorDetails(t *testing.T, rec *httptest.ResponseRecorder) map[string]json.RawMessage {
+	t.Helper()
+	var body struct {
+		Error struct {
+			Code    string                     `json:"code"`
+			Details map[string]json.RawMessage `json:"details"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	return body.Error.Details
 }
 
 // get SENDS ONE GET REQUEST AND RETURNS THE RECORDED RESPONSE
@@ -272,5 +310,172 @@ func TestHandlerDetailAdmin_DatabaseErrorIsInternalError(t *testing.T) {
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Errorf("status = %d, want 500", rec.Code)
+	}
+}
+
+func TestHandlerCreate_ReturnsCreatedSongWithEmptyWarnings(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	var sent db.CreateSongParams
+	expectCreateEcho(querier, &sent)
+
+	rec := post(h, "/", `{"slug":"izayoi","title_ja":"十六夜"}`)
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201", rec.Code)
+	}
+	var body song.CreateResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if body.Slug != "izayoi" || body.Status != "draft" || body.Warnings == nil || len(body.Warnings) != 0 {
+		t.Errorf("body = %+v, want a draft izayoi with an empty warnings list", body)
+	}
+}
+
+func TestHandlerCreate_NormalizesBeforeSaving(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	var sent db.CreateSongParams
+	expectCreateEcho(querier, &sent)
+
+	rec := post(h, "/", `{"slug":" izayoi ","title_ja":" 十六夜 ","album":"  Album  ","composer":"   "}`)
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201", rec.Code)
+	}
+	if sent.Slug != "izayoi" || sent.TitleJa != "十六夜" || sent.Status != "draft" {
+		t.Errorf("sent = %+v, want trimmed slug and title with draft status", sent)
+	}
+	if sent.Album.String != "Album" || sent.Composer.Valid {
+		t.Errorf("album/composer = %+v/%+v, want Album and NULL", sent.Album, sent.Composer)
+	}
+}
+
+func TestHandlerCreate_UnusedFootnoteIsReturnedAsWarning(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	var sent db.CreateSongParams
+	expectCreateEcho(querier, &sent)
+
+	rec := post(h, "/", `{"slug":"izayoi","title_ja":"十六夜","footnotes":[{"id":1,"text":"catatan"}]}`)
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201 because a warning does not block saving", rec.Code)
+	}
+	var body song.CreateResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if len(body.Warnings) != 1 || body.Warnings[0].Path != "footnotes[0]" {
+		t.Errorf("warnings = %+v, want one warning at footnotes[0]", body.Warnings)
+	}
+}
+
+func TestHandlerCreate_InvalidFieldsAreUnprocessable(t *testing.T) {
+	h, _ := newAdminHandler(t)
+
+	rec := post(h, "/", `{"slug":"Bad Slug","title_ja":"","year":1800}`)
+
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want 422", rec.Code)
+	}
+	details := errorDetails(t, rec)
+	for _, field := range []string{"slug", "title_ja", "year"} {
+		if _, ok := details[field]; !ok {
+			t.Errorf("details = %v, want an error for %q", details, field)
+		}
+	}
+}
+
+func TestHandlerCreate_InvalidLyricsAreUnprocessableWithPath(t *testing.T) {
+	h, _ := newAdminHandler(t)
+	body := `{"slug":"izayoi","title_ja":"十六夜","lyrics":{"schemaVersion":1,"stanzas":[{"lines":[{"ja":"あ","romaji":"a"}],"translations":[{"span":2,"text":"uji"}]}]}}`
+
+	rec := post(h, "/", body)
+
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want 422", rec.Code)
+	}
+	var issues []lyrics.Issue
+	if err := json.Unmarshal(errorDetails(t, rec)["lyrics"], &issues); err != nil {
+		t.Fatalf("decode lyrics details: %v", err)
+	}
+	if len(issues) != 1 || issues[0].Path != "stanzas[0].translations" {
+		t.Errorf("issues = %+v, want one issue at stanzas[0].translations", issues)
+	}
+}
+
+func TestHandlerCreate_FieldAndLyricsErrorsAreReportedTogether(t *testing.T) {
+	h, _ := newAdminHandler(t)
+	body := `{"slug":"Bad Slug","title_ja":"十六夜","lyrics":{"schemaVersion":1,"stanzas":[{"lines":[{"ja":"あ","romaji":"a"}],"translations":[{"span":2,"text":"uji"}]}]}}`
+
+	rec := post(h, "/", body)
+
+	details := errorDetails(t, rec)
+	if _, ok := details["slug"]; !ok {
+		t.Errorf("details = %v, want a slug error", details)
+	}
+	if _, ok := details["lyrics"]; !ok {
+		t.Errorf("details = %v, want a lyrics error", details)
+	}
+}
+
+func TestHandlerCreate_MalformedJSONIsBadRequest(t *testing.T) {
+	h, _ := newAdminHandler(t)
+
+	rec := post(h, "/", `{"slug":`)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400", rec.Code)
+	}
+}
+
+func TestHandlerCreate_UnknownFieldIsBadRequest(t *testing.T) {
+	h, _ := newAdminHandler(t)
+
+	rec := post(h, "/", `{"slug":"izayoi","title_ja":"十六夜","artist":"x"}`)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400", rec.Code)
+	}
+}
+
+func TestHandlerCreate_EmptyBodyIsBadRequest(t *testing.T) {
+	h, _ := newAdminHandler(t)
+
+	rec := post(h, "/", ``)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400", rec.Code)
+	}
+}
+
+func TestHandlerCreate_TakenSlugIsConflict(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).Return(db.Song{}, &pgconn.PgError{Code: "23505"})
+
+	rec := post(h, "/", `{"slug":"izayoi","title_ja":"十六夜"}`)
+
+	if rec.Code != http.StatusConflict {
+		t.Errorf("status = %d, want 409", rec.Code)
+	}
+}
+
+func TestHandlerCreate_DatabaseErrorIsInternalError(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).Return(db.Song{}, errors.New("connection lost"))
+
+	rec := post(h, "/", `{"slug":"izayoi","title_ja":"十六夜"}`)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500", rec.Code)
+	}
+}
+
+func TestHandlerCreate_PublicRouterHasNoPostRoute(t *testing.T) {
+	h, _ := newHandler(t)
+
+	rec := post(h, "/", `{"slug":"izayoi","title_ja":"十六夜"}`)
+
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Errorf("status = %d, want 405 because creating is an admin action", rec.Code)
 	}
 }
