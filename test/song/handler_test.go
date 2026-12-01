@@ -323,7 +323,7 @@ func TestHandlerCreate_ReturnsCreatedSongWithEmptyWarnings(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want 201", rec.Code)
 	}
-	var body song.CreateResponse
+	var body song.SaveResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode body: %v", err)
 	}
@@ -360,7 +360,7 @@ func TestHandlerCreate_UnusedFootnoteIsReturnedAsWarning(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want 201 because a warning does not block saving", rec.Code)
 	}
-	var body song.CreateResponse
+	var body song.SaveResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode body: %v", err)
 	}

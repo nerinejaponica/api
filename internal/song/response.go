@@ -38,18 +38,18 @@ type DetailResponse struct {
 	UpdatedAt   time.Time       `json:"updated_at"`
 }
 
-// CreateResponse IS THE SAVED SONG PLUS LYRICS WARNINGS, WHICH DO NOT BLOCK SAVING
-type CreateResponse struct {
+// SaveResponse IS THE SAVED SONG PLUS LYRICS WARNINGS, WHICH DO NOT BLOCK SAVING
+type SaveResponse struct {
 	DetailResponse
 	Warnings []lyrics.Issue `json:"warnings"`
 }
 
-// NewCreateResponse NEVER RETURNS null WARNINGS
-func NewCreateResponse(song DetailResponse, warnings []lyrics.Issue) CreateResponse {
+// NewSaveResponse NEVER RETURNS null WARNINGS
+func NewSaveResponse(song DetailResponse, warnings []lyrics.Issue) SaveResponse {
 	if warnings == nil {
 		warnings = []lyrics.Issue{}
 	}
-	return CreateResponse{DetailResponse: song, Warnings: warnings}
+	return SaveResponse{DetailResponse: song, Warnings: warnings}
 }
 
 // MAP DATABASE MODEL INTO API RESPONSE
