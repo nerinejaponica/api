@@ -10,10 +10,12 @@ const (
 	MsgSlugTaken        = "slug sudah dipakai"
 	MsgSongNotFound     = "Lagu tidak ditemukan."
 
-	MsgFieldRequired = "wajib diisi"
-	MsgSlugFormat    = "hanya huruf kecil, angka, dan tanda hubung (contoh: izayoi-lionheart)"
-	MsgInvalidStatus = "harus draft atau published"
-	MsgMaxLenFmt     = "maksimal %d karakter"
+	MsgFieldRequired    = "wajib diisi"
+	MsgSlugFormat       = "hanya huruf kecil, angka, dan tanda hubung (contoh: izayoi-lionheart)"
+	MsgInvalidStatus    = "harus draft atau published"
+	MsgYearRangeFmt     = "harus antara %d dan %d"
+	MsgMustBeJSONObject = "harus berupa objek JSON"
+	MsgMaxLenFmt        = "maksimal %d karakter"
 
 	MsgSchemaVersionRequired = "schemaVersion wajib diisi"
 	MsgSpanMin               = "span minimal 1"

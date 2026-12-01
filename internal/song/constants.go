@@ -6,8 +6,19 @@ const (
 
 	pgUniqueViolation = "23505"
 
-	// JSON STORED WHEN A SONG IS CREATED WITHOUT THESE COLUMNS
+	// JSON STORED WHEN A SONG IS CREATED WITHOUT MEDIA LINKS
 	emptyMediaLinks = `{}`
-	emptyLyrics     = `{"schemaVersion":1,"stanzas":[]}`
-	emptyFootnotes  = `[]`
+
+	// SCHEMA VERSION OF THE LYRICS DOCUMENT WRITTEN BY THIS API
+	lyricsSchemaVersion = 1
+
+	// MAX LENGTH IN CHARACTERS, NOT BYTES, BECAUSE TEXT IS OFTEN JAPANESE
+	titleMaxLen       = 200
+	nameMaxLen        = 200
+	coverURLMaxLen    = 500
+	descriptionMaxLen = 5000
+
+	// YEAR RANGE THAT IS ACCEPTED FOR A SONG
+	yearMin = 1900
+	yearMax = 2100
 )
