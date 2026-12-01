@@ -322,6 +322,21 @@ func (mr *MockQuerierMockRecorder) GetPublishedSongBySlug(ctx, slug any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPublishedSongBySlug", reflect.TypeOf((*MockQuerier)(nil).GetPublishedSongBySlug), ctx, slug)
 }
 
+// GetSongByID mocks base method.
+func (m *MockQuerier) GetSongByID(ctx context.Context, id int64) (db.Song, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetSongByID", ctx, id)
+	ret0, _ := ret[0].(db.Song)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetSongByID indicates an expected call of GetSongByID.
+func (mr *MockQuerierMockRecorder) GetSongByID(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetSongByID", reflect.TypeOf((*MockQuerier)(nil).GetSongByID), ctx, id)
+}
+
 // GetSourceBySlug mocks base method.
 func (m *MockQuerier) GetSourceBySlug(ctx context.Context, slug string) (db.Source, error) {
 	m.ctrl.T.Helper()
@@ -350,6 +365,21 @@ func (m *MockQuerier) GetTagBySlug(ctx context.Context, slug string) (db.Tag, er
 func (mr *MockQuerierMockRecorder) GetTagBySlug(ctx, slug any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTagBySlug", reflect.TypeOf((*MockQuerier)(nil).GetTagBySlug), ctx, slug)
+}
+
+// ListAdminSongs mocks base method.
+func (m *MockQuerier) ListAdminSongs(ctx context.Context, arg db.ListAdminSongsParams) ([]db.ListAdminSongsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAdminSongs", ctx, arg)
+	ret0, _ := ret[0].([]db.ListAdminSongsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListAdminSongs indicates an expected call of ListAdminSongs.
+func (mr *MockQuerierMockRecorder) ListAdminSongs(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAdminSongs", reflect.TypeOf((*MockQuerier)(nil).ListAdminSongs), ctx, arg)
 }
 
 // ListArtists mocks base method.
@@ -500,21 +530,6 @@ func (m *MockQuerier) ListSongTags(ctx context.Context, songID pgtype.Int8) ([]d
 func (mr *MockQuerierMockRecorder) ListSongTags(ctx, songID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListSongTags", reflect.TypeOf((*MockQuerier)(nil).ListSongTags), ctx, songID)
-}
-
-// ListSongs mocks base method.
-func (m *MockQuerier) ListSongs(ctx context.Context) ([]db.ListSongsRow, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListSongs", ctx)
-	ret0, _ := ret[0].([]db.ListSongsRow)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ListSongs indicates an expected call of ListSongs.
-func (mr *MockQuerierMockRecorder) ListSongs(ctx any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListSongs", reflect.TypeOf((*MockQuerier)(nil).ListSongs), ctx)
 }
 
 // ListSources mocks base method.

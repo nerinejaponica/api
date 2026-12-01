@@ -43,7 +43,7 @@ func (s *Service) ListPublished(ctx context.Context, page httpx.Page) (httpx.Lis
 	// MAP ROWS INTO RESPONSES
 	items := make([]Response, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, toResponse(db.ListSongsRow(row)))
+		items = append(items, toResponse(db.ListAdminSongsRow(row)))
 	}
 	// CUT THE EXTRA ROW AND BUILD THE NEXT CURSOR
 	return httpx.NewListResponse(items, page.Limit, func(r Response) httpx.Cursor {
@@ -86,8 +86,8 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (Response, erro
 	if err != nil {
 		return Response{}, fmt.Errorf("create song: %w", err)
 	}
-	// CREATE ROW AND LIST ROW HAVE THE SAME COLUMNS, SO CONVERT IT
-	return toResponse(db.ListSongsRow(row)), nil
+	// CREATE ROW AND ADMIN LIST ROW HAVE THE SAME COLUMNS, SO CONVERT IT
+	return toResponse(db.ListAdminSongsRow(row)), nil
 }
 
 func isUniqueViolation(err error) bool {
