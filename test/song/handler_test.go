@@ -42,6 +42,53 @@ func post(h http.Handler, target, body string) *httptest.ResponseRecorder {
 	return rec
 }
 
+// put SENDS ONE PUT REQUEST WITH A JSON BODY AND RETURNS THE RECORDED RESPONSE
+func put(h http.Handler, target, body string) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, target, strings.NewReader(body)))
+	return rec
+}
+
+// expectCurrentSong MAKES THE MOCKED DATABASE RETURN THE SONG THAT IS ABOUT TO BE UPDATED
+func expectCurrentSong(querier *mock.MockQuerier, current db.Song) {
+	querier.EXPECT().GetSongByID(gomock.Any(), current.ID).Return(current, nil)
+}
+
+// expectUpdateEchoSong MAKES THE MOCKED DATABASE SAVE EXACTLY WHAT IT RECEIVES AND REPORTS THE PARAMS
+func expectUpdateEchoSong(querier *mock.MockQuerier, sent *db.UpdateSongParams) {
+	querier.EXPECT().UpdateSong(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, arg db.UpdateSongParams) (db.Song, error) {
+			*sent = arg
+			return db.Song{
+				ID: arg.ID, Slug: arg.Slug, TitleJa: arg.TitleJa, Status: arg.Status,
+				PublishedAt: arg.PublishedAt, MediaLinks: arg.MediaLinks,
+			}, nil
+		})
+}
+
+// assertInvalidUpdateID CHECKS THAT THE UPDATE ROUTE REJECTS THE ID BEFORE TOUCHING THE DATABASE
+func assertInvalidUpdateID(t *testing.T, target string) {
+	t.Helper()
+	h, _ := newAdminHandler(t)
+
+	rec := put(h, target, `{"slug":"izayoi","title_ja":"十六夜","status":"draft"}`)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", rec.Code)
+	}
+	var body struct {
+		Error struct {
+			Details map[string]string `json:"details"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if body.Error.Details["id"] == "" {
+		t.Errorf("details = %v, want an error for id", body.Error.Details)
+	}
+}
+
 // expectCreateEcho MAKES THE MOCKED DATABASE SAVE EXACTLY WHAT IT RECEIVES AND REPORTS THE PARAMS
 func expectCreateEcho(querier *mock.MockQuerier, sent *db.CreateSongParams) {
 	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).DoAndReturn(
@@ -477,5 +524,212 @@ func TestHandlerCreate_PublicRouterHasNoPostRoute(t *testing.T) {
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("status = %d, want 405 because creating is an admin action", rec.Code)
+	}
+}
+
+func TestHandlerUpdate_ReturnsUpdatedSongWithoutLyrics(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	expectCurrentSong(querier, db.Song{ID: 5, Slug: "izayoi", Status: "draft"})
+	var sent db.UpdateSongParams
+	expectUpdateEchoSong(querier, &sent)
+
+	rec := put(h, "/5", `{"slug":"izayoi","title_ja":"月明かり","status":"draft"}`)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	var body map[string]json.RawMessage
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if string(body["title_ja"]) != `"月明かり"` || string(body["status"]) != `"draft"` {
+		t.Errorf("body = %s, want the updated draft song", rec.Body.String())
+	}
+	for _, field := range []string{"lyrics", "footnotes", "warnings"} {
+		if _, found := body[field]; found {
+			t.Errorf("body = %s, want no %q because lyrics are not part of this endpoint", rec.Body.String(), field)
+		}
+	}
+}
+
+func TestHandlerUpdate_NormalizesBeforeSaving(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	expectCurrentSong(querier, db.Song{ID: 5, Slug: "izayoi", Status: "draft"})
+	var sent db.UpdateSongParams
+	expectUpdateEchoSong(querier, &sent)
+
+	rec := put(h, "/5", `{"slug":" izayoi ","title_ja":" 十六夜 ","status":" published ","album":"  Album  ","composer":"   "}`)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	if sent.Slug != "izayoi" || sent.TitleJa != "十六夜" || sent.Status != "published" {
+		t.Errorf("sent = %+v, want trimmed slug, title and status", sent)
+	}
+	if sent.Album.String != "Album" || sent.Composer.Valid {
+		t.Errorf("album/composer = %+v/%+v, want Album and NULL", sent.Album, sent.Composer)
+	}
+}
+
+func TestHandlerUpdate_LyricsInBodyAreIgnored(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	expectCurrentSong(querier, db.Song{ID: 5, Slug: "izayoi", Status: "draft"})
+	var sent db.UpdateSongParams
+	expectUpdateEchoSong(querier, &sent)
+
+	// THE LYRICS ARE INVALID ON PURPOSE, THEY MUST NOT BE VALIDATED BECAUSE THIS ENDPOINT NEVER SAVES THEM
+	rec := put(h, "/5", `{"slug":"izayoi","title_ja":"十六夜","status":"draft","lyrics":{"schemaVersion":0,"stanzas":[]},"footnotes":[{"id":9,"text":"x"}]}`)
+
+	if rec.Code != http.StatusOK {
+		t.Errorf("status = %d, want 200 because lyrics and footnotes are ignored", rec.Code)
+	}
+}
+
+func TestHandlerUpdate_MissingStatusIsUnprocessable(t *testing.T) {
+	h, _ := newAdminHandler(t)
+
+	rec := put(h, "/5", `{"slug":"izayoi","title_ja":"十六夜"}`)
+
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want 422 so that an update never unpublishes by accident", rec.Code)
+	}
+	if _, found := errorDetails(t, rec)["status"]; !found {
+		t.Errorf("details = %v, want an error for status", errorDetails(t, rec))
+	}
+}
+
+func TestHandlerUpdate_InvalidFieldsAreUnprocessable(t *testing.T) {
+	h, _ := newAdminHandler(t)
+
+	rec := put(h, "/5", `{"slug":"Bad Slug","title_ja":"","status":"archived","year":1800}`)
+
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want 422", rec.Code)
+	}
+	details := errorDetails(t, rec)
+	for _, field := range []string{"slug", "title_ja", "status", "year"} {
+		if _, found := details[field]; !found {
+			t.Errorf("details = %v, want an error for %q", details, field)
+		}
+	}
+}
+
+func TestHandlerUpdate_NonNumericIDIsBadRequest(t *testing.T) {
+	assertInvalidUpdateID(t, "/abc")
+}
+
+func TestHandlerUpdate_ZeroIDIsBadRequest(t *testing.T) {
+	assertInvalidUpdateID(t, "/0")
+}
+
+func TestHandlerUpdate_NegativeIDIsBadRequest(t *testing.T) {
+	assertInvalidUpdateID(t, "/-1")
+}
+
+func TestHandlerUpdate_MalformedJSONIsBadRequest(t *testing.T) {
+	h, _ := newAdminHandler(t)
+
+	rec := put(h, "/5", `{"slug":`)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400", rec.Code)
+	}
+}
+
+func TestHandlerUpdate_UnknownFieldIsBadRequest(t *testing.T) {
+	h, _ := newAdminHandler(t)
+
+	rec := put(h, "/5", `{"id":5,"slug":"izayoi","title_ja":"十六夜","status":"draft"}`)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400 because id belongs in the path", rec.Code)
+	}
+}
+
+func TestHandlerUpdate_EmptyBodyIsBadRequest(t *testing.T) {
+	h, _ := newAdminHandler(t)
+
+	rec := put(h, "/5", ``)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400", rec.Code)
+	}
+}
+
+func TestHandlerUpdate_UnknownIDIsNotFound(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(999)).Return(db.Song{}, pgx.ErrNoRows)
+
+	rec := put(h, "/999", `{"slug":"izayoi","title_ja":"十六夜","status":"draft"}`)
+
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want 404", rec.Code)
+	}
+}
+
+func TestHandlerUpdate_ChangingSlugAfterPublishIsConflictWithSlugLockedCode(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	first := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	expectCurrentSong(querier, db.Song{ID: 5, Slug: "old-slug", Status: "published", PublishedAt: &first})
+
+	rec := put(h, "/5", `{"slug":"izayoi","title_ja":"十六夜","status":"published"}`)
+
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("status = %d, want 409", rec.Code)
+	}
+	var body struct {
+		Error struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if body.Error.Code != "slug_locked" {
+		t.Errorf("code = %q, want slug_locked", body.Error.Code)
+	}
+}
+
+func TestHandlerUpdate_TakenSlugIsConflictWithSlugTakenCode(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	expectCurrentSong(querier, db.Song{ID: 5, Slug: "old-slug", Status: "draft"})
+	querier.EXPECT().UpdateSong(gomock.Any(), gomock.Any()).Return(db.Song{}, &pgconn.PgError{Code: "23505"})
+
+	rec := put(h, "/5", `{"slug":"izayoi","title_ja":"十六夜","status":"draft"}`)
+
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("status = %d, want 409", rec.Code)
+	}
+	var body struct {
+		Error struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if body.Error.Code != "slug_taken" {
+		t.Errorf("code = %q, want slug_taken", body.Error.Code)
+	}
+}
+
+func TestHandlerUpdate_DatabaseErrorIsInternalError(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(5)).Return(db.Song{}, errors.New("connection lost"))
+
+	rec := put(h, "/5", `{"slug":"izayoi","title_ja":"十六夜","status":"draft"}`)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500", rec.Code)
+	}
+}
+
+func TestHandlerUpdate_PublicRouterHasNoPutRoute(t *testing.T) {
+	h, _ := newHandler(t)
+
+	rec := put(h, "/izayoi", `{"slug":"izayoi","title_ja":"十六夜","status":"draft"}`)
+
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Errorf("status = %d, want 405 because updating is an admin action", rec.Code)
 	}
 }
