@@ -16,6 +16,7 @@ import (
 
 	"github.com/nerinejaponica/api/internal/db"
 	"github.com/nerinejaponica/api/internal/httpx"
+	"github.com/nerinejaponica/api/internal/lyrics"
 	"github.com/nerinejaponica/api/internal/song"
 	"github.com/nerinejaponica/api/test/mock"
 )
@@ -689,5 +690,156 @@ func TestHandlerUpdate_PublicRouterHasNoPutRoute(t *testing.T) {
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("status = %d, want 405 because updating is an admin action", rec.Code)
+	}
+}
+
+// expectUpdateLyricsEcho MAKES THE MOCKED DATABASE SAVE EXACTLY WHAT IT RECEIVES AND REPORTS THE PARAMS
+func expectUpdateLyricsEcho(querier *mock.MockQuerier, sent *db.UpdateSongLyricsParams) {
+	querier.EXPECT().UpdateSongLyrics(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, arg db.UpdateSongLyricsParams) (db.Song, error) {
+			*sent = arg
+			return db.Song{ID: arg.ID, Lyrics: arg.Lyrics, Footnotes: arg.Footnotes}, nil
+		})
+}
+
+func TestHandlerUpdateLyrics_ReturnsSavedLyricsWithEmptyWarnings(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	var sent db.UpdateSongLyricsParams
+	expectUpdateLyricsEcho(querier, &sent)
+
+	rec := put(h, "/5/lyrics", `{"lyrics":{"schemaVersion":1,"stanzas":[{"lines":[{"ja":"あ","romaji":"a"}],"translations":[{"span":1,"text":"uji"}]}]}}`)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	var body song.LyricsResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if body.ID != 5 || sent.ID != 5 || body.Warnings == nil || len(body.Warnings) != 0 {
+		t.Errorf("body = %+v, sent id = %d, want song 5 and an empty warnings list", body, sent.ID)
+	}
+	if !strings.Contains(string(body.Lyrics), `"romaji":"a"`) {
+		t.Errorf("lyrics = %s, want the saved lyrics", body.Lyrics)
+	}
+}
+
+func TestHandlerUpdateLyrics_ResponseHasNoSongInformation(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	var sent db.UpdateSongLyricsParams
+	expectUpdateLyricsEcho(querier, &sent)
+
+	rec := put(h, "/5/lyrics", `{}`)
+
+	for _, field := range []string{"slug", "title_ja", "status", "published_at"} {
+		if strings.Contains(rec.Body.String(), `"`+field+`"`) {
+			t.Errorf("body = %s, want no %q because song information is not part of this endpoint", rec.Body.String(), field)
+		}
+	}
+}
+
+func TestHandlerUpdateLyrics_EmptyBodyObjectClearsLyrics(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	var sent db.UpdateSongLyricsParams
+	expectUpdateLyricsEcho(querier, &sent)
+
+	rec := put(h, "/5/lyrics", `{}`)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	if string(sent.Lyrics) != `{"schemaVersion":1,"stanzas":[]}` || string(sent.Footnotes) != `[]` {
+		t.Errorf("lyrics/footnotes = %s/%s, want an empty document and an empty list", sent.Lyrics, sent.Footnotes)
+	}
+}
+
+func TestHandlerUpdateLyrics_UnusedFootnoteIsReturnedAsWarning(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	var sent db.UpdateSongLyricsParams
+	expectUpdateLyricsEcho(querier, &sent)
+
+	rec := put(h, "/5/lyrics", `{"footnotes":[{"id":1,"text":"catatan"}]}`)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 because a warning does not block saving", rec.Code)
+	}
+	var body song.LyricsResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if len(body.Warnings) != 1 || body.Warnings[0].Path != "footnotes[0]" {
+		t.Errorf("warnings = %+v, want one warning at footnotes[0]", body.Warnings)
+	}
+}
+
+func TestHandlerUpdateLyrics_InvalidLyricsAreUnprocessableWithPath(t *testing.T) {
+	h, _ := newAdminHandler(t)
+	body := `{"lyrics":{"schemaVersion":1,"stanzas":[{"lines":[{"ja":"あ","romaji":"a"}],"translations":[{"span":2,"text":"uji"}]}]}}`
+
+	rec := put(h, "/5/lyrics", body)
+
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want 422", rec.Code)
+	}
+	var issues []lyrics.Issue
+	if err := json.Unmarshal(errorDetails(t, rec)["lyrics"], &issues); err != nil {
+		t.Fatalf("decode lyrics details: %v", err)
+	}
+	if len(issues) != 1 || issues[0].Path != "stanzas[0].translations" {
+		t.Errorf("issues = %+v, want one issue at stanzas[0].translations", issues)
+	}
+}
+
+func TestHandlerUpdateLyrics_SongInformationInBodyIsRejected(t *testing.T) {
+	h, _ := newAdminHandler(t)
+
+	rec := put(h, "/5/lyrics", `{"slug":"izayoi","lyrics":{"schemaVersion":1,"stanzas":[]}}`)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400 because song information has its own endpoint", rec.Code)
+	}
+}
+
+func TestHandlerUpdateLyrics_MalformedJSONIsBadRequest(t *testing.T) {
+	h, _ := newAdminHandler(t)
+
+	rec := put(h, "/5/lyrics", `{"lyrics":`)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400", rec.Code)
+	}
+}
+
+func TestHandlerUpdateLyrics_InvalidIDIsBadRequest(t *testing.T) {
+	h, _ := newAdminHandler(t)
+
+	for _, id := range []string{"abc", "0", "-1"} {
+		rec := put(h, "/"+id+"/lyrics", `{}`)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("id %q: status = %d, want 400", id, rec.Code)
+		}
+	}
+}
+
+func TestHandlerUpdateLyrics_UnknownSongIsNotFound(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	querier.EXPECT().UpdateSongLyrics(gomock.Any(), gomock.Any()).Return(db.Song{}, pgx.ErrNoRows)
+
+	rec := put(h, "/5/lyrics", `{}`)
+
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want 404", rec.Code)
+	}
+}
+
+func TestHandlerUpdateLyrics_DatabaseErrorIsInternalError(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	querier.EXPECT().UpdateSongLyrics(gomock.Any(), gomock.Any()).Return(db.Song{}, errors.New("connection lost"))
+
+	rec := put(h, "/5/lyrics", `{}`)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500", rec.Code)
 	}
 }
