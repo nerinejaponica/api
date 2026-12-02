@@ -14,6 +14,8 @@ const (
 	MsgSongNotFound     = "Lagu tidak ditemukan."
 	MsgSongPublished    = "lagu masih published"
 
+	MsgLiteratureNotFound = "Sastra tidak ditemukan."
+
 	MsgSongPublishedClient = "Lagu masih published. Ubah ke draft dulu sebelum menghapus."
 
 	MsgFieldRequired    = "wajib diisi"

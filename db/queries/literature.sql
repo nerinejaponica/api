@@ -1,11 +1,19 @@
--- name: ListLiterature :many
+-- name: ListPublishedLiterature :many
+-- Keyset: urutan published_at DESC, id DESC; ambil page_size (limit+1) baris setelah cursor.
 SELECT id, slug, title_ja, title_id, original_author, year, cover_url, status, published_at
 FROM literature
-ORDER BY published_at DESC NULLS LAST, id DESC
-LIMIT 50;
+WHERE status = 'published'
+  AND (
+    sqlc.narg(cursor_published_at)::timestamptz IS NULL
+    OR (published_at, id) < (sqlc.narg(cursor_published_at)::timestamptz, sqlc.narg(cursor_id)::bigint)
+  )
+ORDER BY published_at DESC, id DESC
+LIMIT sqlc.arg(page_size);
 
--- name: GetLiteratureBySlug :one
-SELECT * FROM literature WHERE slug = sqlc.arg(slug);
+-- name: GetPublishedLiteratureBySlug :one
+SELECT *
+FROM literature
+WHERE slug = sqlc.arg(slug) AND status = 'published';
 
 -- name: CreateLiterature :one
 INSERT INTO literature (slug, title_ja, title_id, original_author, year, aozora_url, cover_url, body, footnotes, status, published_at)
