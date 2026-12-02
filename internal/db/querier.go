@@ -24,6 +24,8 @@ type Querier interface {
 	CreateSong(ctx context.Context, arg CreateSongParams) (Song, error)
 	CreateSource(ctx context.Context, arg CreateSourceParams) (Source, error)
 	CreateTag(ctx context.Context, arg CreateTagParams) (Tag, error)
+	// Lagu published tidak ikut terhapus; baris relasi (artis, sumber, tag) ikut terhapus lewat ON DELETE CASCADE.
+	DeleteDraftSong(ctx context.Context, id int64) (int64, error)
 	DeleteLiterature(ctx context.Context, id int64) (int64, error)
 	DeletePost(ctx context.Context, id int64) (int64, error)
 	GetAdminByEmail(ctx context.Context, email string) (AdminUser, error)

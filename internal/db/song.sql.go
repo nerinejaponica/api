@@ -87,6 +87,20 @@ func (q *Queries) CreateSong(ctx context.Context, arg CreateSongParams) (Song, e
 	return i, err
 }
 
+const deleteDraftSong = `-- name: DeleteDraftSong :execrows
+DELETE FROM songs
+WHERE id = $1 AND status <> 'published'
+`
+
+// Lagu published tidak ikut terhapus; baris relasi (artis, sumber, tag) ikut terhapus lewat ON DELETE CASCADE.
+func (q *Queries) DeleteDraftSong(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDraftSong, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getPublishedSongBySlug = `-- name: GetPublishedSongBySlug :one
 SELECT id, slug, title_ja, status, published_at, title_romaji, title_id, cover_url, year, album, description, lyricist, composer, media_links, lyrics, footnotes, updated_at
 FROM songs

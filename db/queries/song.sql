@@ -53,6 +53,11 @@ SET lyrics = sqlc.arg(lyrics)::jsonb,
 WHERE id = sqlc.arg(id)
 RETURNING *;
 
+-- name: DeleteDraftSong :execrows
+-- Lagu published tidak ikut terhapus; baris relasi (artis, sumber, tag) ikut terhapus lewat ON DELETE CASCADE.
+DELETE FROM songs
+WHERE id = sqlc.arg(id) AND status <> 'published';
+
 -- name: ListPublishedSongs :many
 -- Keyset: urutan published_at DESC, id DESC; ambil page_size (limit+1) baris setelah cursor.
 SELECT id, slug, title_ja, status, published_at
