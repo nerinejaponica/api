@@ -31,6 +31,7 @@ func (h *Handler) AdminRoutes() chi.Router {
 	r.Get("/", h.listAdmin)
 	r.Get("/{id}", h.detailAdmin)
 	r.Post("/", h.create)
+	r.Put("/{id}", h.update)
 	return r
 }
 
@@ -86,10 +87,9 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) detailAdmin(w http.ResponseWriter, r *http.Request) {
-	// PARSE ID FROM PATH, A REAL ID IS A POSITIVE WHOLE NUMBER
-	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
-	if err != nil || id < 1 {
-		httpx.Error(w, http.StatusBadRequest, constant.CodeInvalidQuery, constant.MsgQueryInvalid, map[string]string{"id": constant.MsgIDInvalid})
+	// PARSE ID FROM PATH
+	id, ok := parseID(w, r)
+	if !ok {
 		return
 	}
 
@@ -108,15 +108,16 @@ func (h *Handler) detailAdmin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
-	// DECODE REQUEST BODY
-	var req SaveRequest
-	if err := httpx.DecodeJSON(w, r, &req); err != nil {
-		httpx.Error(w, http.StatusBadRequest, constant.CodeInvalidJSON, err.Error(), nil)
+	// DECODE AND NORMALIZE REQUEST BODY, CREATE USES DRAFT AS DEFAULT STATUS
+	req, ok := decodeSaveRequest(w, r)
+	if !ok {
 		return
 	}
+	if req.Status == "" {
+		req.Status = StatusDraft
+	}
 
-	// NORMALIZE AND VALIDATE REQUEST, LYRICS ERRORS ARE REPORTED TOGETHER WITH FIELD ERRORS
-	req.Normalize()
+	// VALIDATE REQUEST, LYRICS ERRORS ARE REPORTED TOGETHER WITH FIELD ERRORS
 	errs := req.Validate()
 	lyricsResult := req.ValidateLyrics()
 	if len(errs) > 0 || !lyricsResult.OK() {
@@ -136,6 +137,67 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	}
 	// SUCCESS CREATE SONG, WARNINGS DO NOT BLOCK SAVING BUT ARE SHOWN TO THE EDITOR
 	httpx.JSON(w, http.StatusCreated, NewSaveResponse(song, lyricsResult.Warnings))
+}
+
+func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
+	// PARSE ID FROM PATH
+	id, ok := parseID(w, r)
+	if !ok {
+		return
+	}
+
+	// DECODE AND NORMALIZE REQUEST BODY, STATUS MUST BE SENT SO AN UPDATE NEVER UNPUBLISHES BY ACCIDENT
+	req, ok := decodeSaveRequest(w, r)
+	if !ok {
+		return
+	}
+
+	// VALIDATE REQUEST, LYRICS AND FOOTNOTES ARE NOT PART OF THIS ENDPOINT, SO THEY ARE NEITHER VALIDATED NOR SAVED
+	errs := req.Validate()
+	if len(errs) > 0 {
+		httpx.Error(w, http.StatusUnprocessableEntity, constant.CodeValidationFailed, constant.MsgSongInvalid, errs)
+		return
+	}
+
+	// UPDATE SONG
+	song, err := h.svc.Update(r.Context(), id, req)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		httpx.Error(w, http.StatusNotFound, constant.CodeNotFound, constant.MsgSongNotFound, nil)
+		return
+	case errors.Is(err, ErrSlugLocked):
+		httpx.Error(w, http.StatusConflict, constant.CodeSlugLocked, constant.MsgSlugLockedClient, map[string]string{"slug": req.Slug})
+		return
+	case errors.Is(err, ErrSlugTaken):
+		httpx.Error(w, http.StatusConflict, constant.CodeSlugTaken, constant.MsgSlugTakenClient, map[string]string{"slug": req.Slug})
+		return
+	case err != nil:
+		httpx.InternalError(w, r, err)
+		return
+	}
+	// SUCCESS UPDATE SONG
+	httpx.JSON(w, http.StatusOK, song)
+}
+
+// parseID READS THE SONG ID FROM THE PATH, A REAL ID IS A POSITIVE WHOLE NUMBER, AND WRITES THE ERROR WHEN IT IS NOT
+func parseID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || id < 1 {
+		httpx.Error(w, http.StatusBadRequest, constant.CodeInvalidQuery, constant.MsgQueryInvalid, map[string]string{"id": constant.MsgIDInvalid})
+		return 0, false
+	}
+	return id, true
+}
+
+// decodeSaveRequest DECODES AND NORMALIZES THE BODY OF CREATE AND UPDATE, AND WRITES THE ERROR WHEN THE BODY IS NOT VALID JSON
+func decodeSaveRequest(w http.ResponseWriter, r *http.Request) (SaveRequest, bool) {
+	var req SaveRequest
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		httpx.Error(w, http.StatusBadRequest, constant.CodeInvalidJSON, err.Error(), nil)
+		return SaveRequest{}, false
+	}
+	req.Normalize()
+	return req, true
 }
 
 // validationDetails MERGES FIELD ERRORS AND LYRICS ERRORS INTO ONE DETAILS OBJECT

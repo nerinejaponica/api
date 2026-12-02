@@ -45,13 +45,13 @@ func TestNormalize_TrimsRequiredText(t *testing.T) {
 	}
 }
 
-func TestNormalize_EmptyStatusBecomesDraft(t *testing.T) {
+func TestNormalize_EmptyStatusStaysEmpty(t *testing.T) {
 	req := song.SaveRequest{Slug: "izayoi", TitleJA: "十六夜", Status: "  "}
 
 	req.Normalize()
 
-	if req.Status != song.StatusDraft {
-		t.Errorf("status = %q, want draft", req.Status)
+	if req.Status != "" {
+		t.Errorf("status = %q, want empty so that update can reject it", req.Status)
 	}
 }
 

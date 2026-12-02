@@ -34,10 +34,6 @@ func (req *SaveRequest) Normalize() {
 	req.Slug = strings.TrimSpace(req.Slug)
 	req.TitleJA = strings.TrimSpace(req.TitleJA)
 	req.Status = strings.TrimSpace(req.Status)
-	// USE DRAFT AS DEFAULT STATUS
-	if req.Status == "" {
-		req.Status = StatusDraft
-	}
 	// TRIM OPTIONAL TEXT AND TREAT EMPTY AS NOT SENT
 	for _, field := range []**string{
 		&req.TitleRomaji, &req.TitleID, &req.CoverURL, &req.Album,
