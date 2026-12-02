@@ -6,7 +6,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/nerinejaponica/api/internal/db"
-	"github.com/nerinejaponica/api/internal/lyrics"
 )
 
 type Response struct {
@@ -55,20 +54,6 @@ type MetadataResponse struct {
 	Status      string          `json:"status"`
 	PublishedAt *time.Time      `json:"published_at"`
 	UpdatedAt   time.Time       `json:"updated_at"`
-}
-
-// SaveResponse IS THE SAVED SONG PLUS LYRICS WARNINGS, WHICH DO NOT BLOCK SAVING
-type SaveResponse struct {
-	DetailResponse
-	Warnings []lyrics.Issue `json:"warnings"`
-}
-
-// NewSaveResponse NEVER RETURNS null WARNINGS
-func NewSaveResponse(song DetailResponse, warnings []lyrics.Issue) SaveResponse {
-	if warnings == nil {
-		warnings = []lyrics.Issue{}
-	}
-	return SaveResponse{DetailResponse: song, Warnings: warnings}
 }
 
 // MAP DATABASE MODEL INTO API RESPONSE

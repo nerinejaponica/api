@@ -2,7 +2,6 @@ package song
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -102,18 +101,13 @@ func (s *Service) GetByID(ctx context.Context, id int64) (DetailResponse, error)
 	return toDetail(row), nil
 }
 
-func (s *Service) Create(ctx context.Context, req SaveRequest) (DetailResponse, error) {
+// Create SAVES A NEW SONG WITH EMPTY LYRICS AND FOOTNOTES, THEY ARE FILLED LATER BY UpdateLyrics
+func (s *Service) Create(ctx context.Context, req SaveRequest) (MetadataResponse, error) {
 	// SET PUBLISHED TIME ONLY WHEN STATUS IS PUBLISHED
 	var publishedAt *time.Time
 	if req.Status == StatusPublished {
 		now := time.Now().UTC()
 		publishedAt = &now
-	}
-
-	// ENCODE JSON COLUMNS
-	columns, err := encodeColumns(req)
-	if err != nil {
-		return DetailResponse{}, err
 	}
 
 	// INSERT SONG INTO DATABASE
@@ -128,20 +122,20 @@ func (s *Service) Create(ctx context.Context, req SaveRequest) (DetailResponse, 
 		Description: pgText(req.Description),
 		Lyricist:    pgText(req.Lyricist),
 		Composer:    pgText(req.Composer),
-		MediaLinks:  columns.mediaLinks,
-		Lyrics:      columns.lyrics,
-		Footnotes:   columns.footnotes,
+		MediaLinks:  mediaLinksJSON(req),
+		Lyrics:      []byte(emptyLyrics),
+		Footnotes:   []byte(emptyFootnotes),
 		Status:      req.Status,
 		PublishedAt: publishedAt,
 	})
 	// TREAT UNIQUE VIOLATION AS SLUG TAKEN
 	if isUniqueViolation(err) {
-		return DetailResponse{}, ErrSlugTaken
+		return MetadataResponse{}, ErrSlugTaken
 	}
 	if err != nil {
-		return DetailResponse{}, fmt.Errorf("create song: %w", err)
+		return MetadataResponse{}, fmt.Errorf("create song: %w", err)
 	}
-	return toDetail(row), nil
+	return toMetadata(row), nil
 }
 
 // Update REPLACES THE METADATA OF A SONG, LYRICS AND FOOTNOTES OF REQUEST ARE IGNORED AND STAY AS THEY ARE IN THE DATABASE
@@ -197,26 +191,6 @@ func (s *Service) Update(ctx context.Context, id int64, req SaveRequest) (Metada
 		return MetadataResponse{}, fmt.Errorf("update song: %w", err)
 	}
 	return toMetadata(row), nil
-}
-
-// jsonColumns ARE THE THREE JSONB COLUMNS OF A SONG, ALREADY ENCODED
-type jsonColumns struct {
-	mediaLinks []byte
-	lyrics     []byte
-	footnotes  []byte
-}
-
-// encodeColumns ENCODES JSON COLUMNS, DEFAULTS COME FROM GO AND NEVER FROM THE DATABASE
-func encodeColumns(req SaveRequest) (jsonColumns, error) {
-	lyricsJSON, err := json.Marshal(req.LyricsDocument())
-	if err != nil {
-		return jsonColumns{}, fmt.Errorf("encode lyrics: %w", err)
-	}
-	footnotesJSON, err := json.Marshal(req.FootnoteList())
-	if err != nil {
-		return jsonColumns{}, fmt.Errorf("encode footnotes: %w", err)
-	}
-	return jsonColumns{mediaLinks: mediaLinksJSON(req), lyrics: lyricsJSON, footnotes: footnotesJSON}, nil
 }
 
 // mediaLinksJSON RETURNS THE SENT MEDIA LINKS, OR AN EMPTY OBJECT WHEN NOT SENT

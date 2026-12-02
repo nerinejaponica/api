@@ -7,26 +7,23 @@ import (
 	"unicode/utf8"
 
 	"github.com/nerinejaponica/api/internal/constant"
-	"github.com/nerinejaponica/api/internal/lyrics"
 	"github.com/nerinejaponica/api/internal/validate"
 )
 
-// SaveRequest IS THE BODY OF CREATE AND UPDATE, IT USES POINTERS FOR OPTIONAL COLUMNS, SO "NOT SENT" DIFFERS FROM AN EMPTY STRING
+// SaveRequest IS THE BODY OF CREATE AND UPDATE, IT ONLY HOLDS SONG INFORMATION BECAUSE LYRICS HAVE THEIR OWN ENDPOINT, IT USES POINTERS FOR OPTIONAL COLUMNS, SO "NOT SENT" DIFFERS FROM AN EMPTY STRING
 type SaveRequest struct {
-	Slug        string            `json:"slug"`
-	TitleJA     string            `json:"title_ja"`
-	TitleRomaji *string           `json:"title_romaji"`
-	TitleID     *string           `json:"title_id"`
-	CoverURL    *string           `json:"cover_url"`
-	Year        *int16            `json:"year"`
-	Album       *string           `json:"album"`
-	Description *string           `json:"description"`
-	Lyricist    *string           `json:"lyricist"`
-	Composer    *string           `json:"composer"`
-	MediaLinks  json.RawMessage   `json:"media_links"`
-	Lyrics      *lyrics.Document  `json:"lyrics"`
-	Footnotes   []lyrics.Footnote `json:"footnotes"`
-	Status      string            `json:"status"`
+	Slug        string          `json:"slug"`
+	TitleJA     string          `json:"title_ja"`
+	TitleRomaji *string         `json:"title_romaji"`
+	TitleID     *string         `json:"title_id"`
+	CoverURL    *string         `json:"cover_url"`
+	Year        *int16          `json:"year"`
+	Album       *string         `json:"album"`
+	Description *string         `json:"description"`
+	Lyricist    *string         `json:"lyricist"`
+	Composer    *string         `json:"composer"`
+	MediaLinks  json.RawMessage `json:"media_links"`
+	Status      string          `json:"status"`
 }
 
 func (req *SaveRequest) Normalize() {
@@ -80,43 +77,6 @@ func (req SaveRequest) Validate() map[string]string {
 		errs["media_links"] = constant.MsgMustBeJSONObject
 	}
 	return errs
-}
-
-// ValidateLyrics CHECKS THE LYRICS DOCUMENT AND FOOTNOTES, WARNINGS DO NOT BLOCK SAVING
-func (req SaveRequest) ValidateLyrics() lyrics.Result {
-	return lyrics.Validate(req.LyricsDocument(), req.FootnoteList())
-}
-
-// LyricsDocument RETURNS THE SENT DOCUMENT, OR AN EMPTY ONE WHEN LYRICS ARE NOT SENT
-func (req SaveRequest) LyricsDocument() lyrics.Document {
-	doc := lyrics.Document{SchemaVersion: lyricsSchemaVersion}
-	if req.Lyrics != nil {
-		doc = *req.Lyrics
-	}
-	// NEVER STORE null WHERE THE SCHEMA EXPECTS A LIST
-	if doc.Stanzas == nil {
-		doc.Stanzas = []lyrics.Stanza{}
-	}
-	stanzas := make([]lyrics.Stanza, len(doc.Stanzas))
-	for i, stanza := range doc.Stanzas {
-		stanzas[i] = stanza
-		if stanza.Lines == nil {
-			stanzas[i].Lines = []lyrics.Line{}
-		}
-		if stanza.Translations == nil {
-			stanzas[i].Translations = []lyrics.Translation{}
-		}
-	}
-	doc.Stanzas = stanzas
-	return doc
-}
-
-// FootnoteList RETURNS THE SENT FOOTNOTES, OR AN EMPTY LIST WHEN NOT SENT
-func (req SaveRequest) FootnoteList() []lyrics.Footnote {
-	if req.Footnotes == nil {
-		return []lyrics.Footnote{}
-	}
-	return req.Footnotes
 }
 
 func trimmedOrNil(s *string) *string {

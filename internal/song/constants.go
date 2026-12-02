@@ -9,6 +9,10 @@ const (
 	// JSON STORED WHEN A SONG IS CREATED WITHOUT MEDIA LINKS
 	emptyMediaLinks = `{}`
 
+	// JSON STORED WHEN A SONG IS CREATED, LYRICS AND FOOTNOTES ARE FILLED BY THE LYRICS ENDPOINT
+	emptyLyrics    = `{"schemaVersion":1,"stanzas":[]}`
+	emptyFootnotes = `[]`
+
 	// SCHEMA VERSION OF THE LYRICS DOCUMENT WRITTEN BY THIS API
 	lyricsSchemaVersion = 1
 

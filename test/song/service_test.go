@@ -14,9 +14,7 @@ import (
 
 	"github.com/nerinejaponica/api/internal/db"
 	"github.com/nerinejaponica/api/internal/httpx"
-	"github.com/nerinejaponica/api/internal/lyrics"
 	"github.com/nerinejaponica/api/internal/song"
-	"github.com/nerinejaponica/api/test/fixture"
 	"github.com/nerinejaponica/api/test/mock"
 )
 
@@ -490,30 +488,6 @@ func TestCreate_SendsMediaLinksAsGiven(t *testing.T) {
 	}
 }
 
-func TestCreate_SendsLyricsAndFootnotesAsJSON(t *testing.T) {
-	svc, querier := newService(t)
-	var sent db.CreateSongParams
-	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).DoAndReturn(
-		func(_ context.Context, arg db.CreateSongParams) (db.Song, error) {
-			sent = arg
-			return db.Song{ID: 1, Slug: arg.Slug, Status: arg.Status}, nil
-		})
-	req := validRequest()
-	doc := fixture.Doc(fixture.TextStanza("あ[^1]", "a", "uji"))
-	req.Lyrics = &doc
-	req.Footnotes = []lyrics.Footnote{{ID: 1, Text: "catatan"}}
-
-	_, _ = svc.Create(context.Background(), req)
-
-	wantLyrics := `{"schemaVersion":1,"stanzas":[{"lines":[{"ja":"あ[^1]","romaji":"a"}],"translations":[{"span":1,"text":"uji"}]}]}`
-	if string(sent.Lyrics) != wantLyrics {
-		t.Errorf("lyrics = %s, want %s", sent.Lyrics, wantLyrics)
-	}
-	if string(sent.Footnotes) != `[{"id":1,"text":"catatan"}]` {
-		t.Errorf("footnotes = %s, want the sent footnote", sent.Footnotes)
-	}
-}
-
 func TestCreate_ReturnsTheSavedRow(t *testing.T) {
 	svc, querier := newService(t)
 	querier.EXPECT().CreateSong(gomock.Any(), gomock.Any()).Return(db.Song{
@@ -528,7 +502,7 @@ func TestCreate_ReturnsTheSavedRow(t *testing.T) {
 		t.Fatalf("err = %v, want nil", err)
 	}
 	if got.ID != 9 || got.Slug != "izayoi" || got.Album == nil || *got.Album != "Album" {
-		t.Errorf("got %+v, want the saved row mapped to a detail response", got)
+		t.Errorf("got %+v, want the saved row mapped to a metadata response", got)
 	}
 }
 
