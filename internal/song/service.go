@@ -145,20 +145,20 @@ func (s *Service) Create(ctx context.Context, req SaveRequest) (DetailResponse, 
 }
 
 // Update REPLACES THE METADATA OF A SONG, LYRICS AND FOOTNOTES OF REQUEST ARE IGNORED AND STAY AS THEY ARE IN THE DATABASE
-func (s *Service) Update(ctx context.Context, id int64, req SaveRequest) (DetailResponse, error) {
+func (s *Service) Update(ctx context.Context, id int64, req SaveRequest) (MetadataResponse, error) {
 	// GET CURRENT SONG, IT DECIDES THE SLUG LOCK AND THE PUBLISHED TIME
 	current, err := s.q.GetSongByID(ctx, id)
 	// TREAT NO ROWS AS NOT FOUND
 	if errors.Is(err, pgx.ErrNoRows) {
-		return DetailResponse{}, ErrNotFound
+		return MetadataResponse{}, ErrNotFound
 	}
 	if err != nil {
-		return DetailResponse{}, fmt.Errorf("get song for update: %w", err)
+		return MetadataResponse{}, fmt.Errorf("get song for update: %w", err)
 	}
 
 	// LOCK THE SLUG ONCE THE SONG HAS BEEN PUBLISHED, BECAUSE PUBLIC LINKS USE IT
 	if current.PublishedAt != nil && req.Slug != current.Slug {
-		return DetailResponse{}, ErrSlugLocked
+		return MetadataResponse{}, ErrSlugLocked
 	}
 
 	// SET PUBLISHED TIME ONLY ON FIRST PUBLISH, UNPUBLISH AND RE-PUBLISH KEEP THE FIRST TIME
@@ -187,16 +187,16 @@ func (s *Service) Update(ctx context.Context, id int64, req SaveRequest) (Detail
 	})
 	// TREAT NO ROWS AS NOT FOUND, THE SONG CAN BE DELETED BETWEEN THE GET AND THE UPDATE
 	if errors.Is(err, pgx.ErrNoRows) {
-		return DetailResponse{}, ErrNotFound
+		return MetadataResponse{}, ErrNotFound
 	}
 	// TREAT UNIQUE VIOLATION AS SLUG TAKEN
 	if isUniqueViolation(err) {
-		return DetailResponse{}, ErrSlugTaken
+		return MetadataResponse{}, ErrSlugTaken
 	}
 	if err != nil {
-		return DetailResponse{}, fmt.Errorf("update song: %w", err)
+		return MetadataResponse{}, fmt.Errorf("update song: %w", err)
 	}
-	return toDetail(row), nil
+	return toMetadata(row), nil
 }
 
 // jsonColumns ARE THE THREE JSONB COLUMNS OF A SONG, ALREADY ENCODED
