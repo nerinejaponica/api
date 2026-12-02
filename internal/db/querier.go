@@ -49,6 +49,7 @@ type Querier interface {
 	ListSongTags(ctx context.Context, songID pgtype.Int8) ([]Tag, error)
 	ListSources(ctx context.Context) ([]Source, error)
 	ListTags(ctx context.Context) ([]Tag, error)
+	UpdateSong(ctx context.Context, arg UpdateSongParams) (Song, error)
 	UpsertSiteSetting(ctx context.Context, arg UpsertSiteSettingParams) (SiteSetting, error)
 }
 

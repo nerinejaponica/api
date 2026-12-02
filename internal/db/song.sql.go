@@ -249,3 +249,80 @@ func (q *Queries) ListPublishedSongs(ctx context.Context, arg ListPublishedSongs
 	}
 	return items, nil
 }
+
+const updateSong = `-- name: UpdateSong :one
+UPDATE songs
+SET slug = $1,
+    title_ja = $2,
+    title_romaji = $3,
+    title_id = $4,
+    cover_url = $5,
+    year = $6,
+    album = $7,
+    description = $8,
+    lyricist = $9,
+    composer = $10,
+    media_links = $11::jsonb,
+    status = $12,
+    published_at = $13,
+    updated_at = now()
+WHERE id = $14
+RETURNING id, slug, title_ja, status, published_at, title_romaji, title_id, cover_url, year, album, description, lyricist, composer, media_links, lyrics, footnotes, updated_at
+`
+
+type UpdateSongParams struct {
+	Slug        string
+	TitleJa     string
+	TitleRomaji pgtype.Text
+	TitleID     pgtype.Text
+	CoverUrl    pgtype.Text
+	Year        pgtype.Int2
+	Album       pgtype.Text
+	Description pgtype.Text
+	Lyricist    pgtype.Text
+	Composer    pgtype.Text
+	MediaLinks  json.RawMessage
+	Status      string
+	PublishedAt *time.Time
+	ID          int64
+}
+
+func (q *Queries) UpdateSong(ctx context.Context, arg UpdateSongParams) (Song, error) {
+	row := q.db.QueryRow(ctx, updateSong,
+		arg.Slug,
+		arg.TitleJa,
+		arg.TitleRomaji,
+		arg.TitleID,
+		arg.CoverUrl,
+		arg.Year,
+		arg.Album,
+		arg.Description,
+		arg.Lyricist,
+		arg.Composer,
+		arg.MediaLinks,
+		arg.Status,
+		arg.PublishedAt,
+		arg.ID,
+	)
+	var i Song
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.TitleJa,
+		&i.Status,
+		&i.PublishedAt,
+		&i.TitleRomaji,
+		&i.TitleID,
+		&i.CoverUrl,
+		&i.Year,
+		&i.Album,
+		&i.Description,
+		&i.Lyricist,
+		&i.Composer,
+		&i.MediaLinks,
+		&i.Lyrics,
+		&i.Footnotes,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
