@@ -38,6 +38,25 @@ type DetailResponse struct {
 	UpdatedAt   time.Time       `json:"updated_at"`
 }
 
+// MetadataResponse IS A SONG WITHOUT LYRICS AND FOOTNOTES, RETURNED BY THE ENDPOINT THAT ONLY CHANGES SONG INFORMATION
+type MetadataResponse struct {
+	ID          int64           `json:"id"`
+	Slug        string          `json:"slug"`
+	TitleJA     string          `json:"title_ja"`
+	TitleRomaji *string         `json:"title_romaji"`
+	TitleID     *string         `json:"title_id"`
+	CoverURL    *string         `json:"cover_url"`
+	Year        *int16          `json:"year"`
+	Album       *string         `json:"album"`
+	Description *string         `json:"description"`
+	Lyricist    *string         `json:"lyricist"`
+	Composer    *string         `json:"composer"`
+	MediaLinks  json.RawMessage `json:"media_links"`
+	Status      string          `json:"status"`
+	PublishedAt *time.Time      `json:"published_at"`
+	UpdatedAt   time.Time       `json:"updated_at"`
+}
+
 // SaveResponse IS THE SAVED SONG PLUS LYRICS WARNINGS, WHICH DO NOT BLOCK SAVING
 type SaveResponse struct {
 	DetailResponse
@@ -80,6 +99,27 @@ func toDetail(s db.Song) DetailResponse {
 		MediaLinks:  s.MediaLinks,
 		Lyrics:      s.Lyrics,
 		Footnotes:   s.Footnotes,
+		Status:      s.Status,
+		PublishedAt: s.PublishedAt,
+		UpdatedAt:   s.UpdatedAt,
+	}
+}
+
+// MAP FULL DATABASE MODEL INTO METADATA RESPONSE
+func toMetadata(s db.Song) MetadataResponse {
+	return MetadataResponse{
+		ID:          s.ID,
+		Slug:        s.Slug,
+		TitleJA:     s.TitleJa,
+		TitleRomaji: textPtr(s.TitleRomaji),
+		TitleID:     textPtr(s.TitleID),
+		CoverURL:    textPtr(s.CoverUrl),
+		Year:        yearPtr(s.Year),
+		Album:       textPtr(s.Album),
+		Description: textPtr(s.Description),
+		Lyricist:    textPtr(s.Lyricist),
+		Composer:    textPtr(s.Composer),
+		MediaLinks:  s.MediaLinks,
 		Status:      s.Status,
 		PublishedAt: s.PublishedAt,
 		UpdatedAt:   s.UpdatedAt,
