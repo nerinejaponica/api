@@ -14,6 +14,8 @@ const (
 	MsgSongNotFound     = "Lagu tidak ditemukan."
 	MsgSongPublished    = "lagu masih published"
 
+	MsgSongPublishedClient = "Lagu masih published. Ubah ke draft dulu sebelum menghapus."
+
 	MsgFieldRequired    = "wajib diisi"
 	MsgSlugFormat       = "hanya huruf kecil, angka, dan tanda hubung (contoh: izayoi-lionheart)"
 	MsgInvalidStatus    = "harus draft atau published"
