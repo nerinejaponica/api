@@ -8,7 +8,6 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/nerinejaponica/api/internal/constant"
 	"github.com/nerinejaponica/api/internal/httpx"
-	"github.com/nerinejaponica/api/internal/lyrics"
 )
 
 type Handler struct {
@@ -108,7 +107,7 @@ func (h *Handler) detailAdmin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
-	// DECODE AND NORMALIZE REQUEST BODY, CREATE USES DRAFT AS DEFAULT STATUS
+	// DECODE AND NORMALIZE REQUEST BODY, CREATE USES DRAFT AS DEFAULT STATUS, LYRICS ARE SENT LATER TO THE LYRICS ENDPOINT
 	req, ok := decodeSaveRequest(w, r)
 	if !ok {
 		return
@@ -117,11 +116,10 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		req.Status = StatusDraft
 	}
 
-	// VALIDATE REQUEST, LYRICS ERRORS ARE REPORTED TOGETHER WITH FIELD ERRORS
+	// VALIDATE REQUEST
 	errs := req.Validate()
-	lyricsResult := req.ValidateLyrics()
-	if len(errs) > 0 || !lyricsResult.OK() {
-		httpx.Error(w, http.StatusUnprocessableEntity, constant.CodeValidationFailed, constant.MsgSongInvalid, validationDetails(errs, lyricsResult))
+	if len(errs) > 0 {
+		httpx.Error(w, http.StatusUnprocessableEntity, constant.CodeValidationFailed, constant.MsgSongInvalid, errs)
 		return
 	}
 
@@ -135,8 +133,8 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		httpx.InternalError(w, r, err)
 		return
 	}
-	// SUCCESS CREATE SONG, WARNINGS DO NOT BLOCK SAVING BUT ARE SHOWN TO THE EDITOR
-	httpx.JSON(w, http.StatusCreated, NewSaveResponse(song, lyricsResult.Warnings))
+	// SUCCESS CREATE SONG
+	httpx.JSON(w, http.StatusCreated, song)
 }
 
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
@@ -152,7 +150,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// VALIDATE REQUEST, LYRICS AND FOOTNOTES ARE NOT PART OF THIS ENDPOINT, SO THEY ARE NEITHER VALIDATED NOR SAVED
+	// VALIDATE REQUEST
 	errs := req.Validate()
 	if len(errs) > 0 {
 		httpx.Error(w, http.StatusUnprocessableEntity, constant.CodeValidationFailed, constant.MsgSongInvalid, errs)
@@ -198,17 +196,4 @@ func decodeSaveRequest(w http.ResponseWriter, r *http.Request) (SaveRequest, boo
 	}
 	req.Normalize()
 	return req, true
-}
-
-// validationDetails MERGES FIELD ERRORS AND LYRICS ERRORS INTO ONE DETAILS OBJECT
-func validationDetails(errs map[string]string, result lyrics.Result) map[string]any {
-	details := make(map[string]any, len(errs)+1)
-	for field, msg := range errs {
-		details[field] = msg
-	}
-	// LYRICS ERRORS KEEP THEIR PATH SO THE EDITOR CAN POINT AT THE LINE
-	if !result.OK() {
-		details["lyrics"] = result.Errors
-	}
-	return details
 }

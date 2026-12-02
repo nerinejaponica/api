@@ -16,7 +16,6 @@ import (
 
 	"github.com/nerinejaponica/api/internal/db"
 	"github.com/nerinejaponica/api/internal/httpx"
-	"github.com/nerinejaponica/api/internal/lyrics"
 	"github.com/nerinejaponica/api/internal/song"
 	"github.com/nerinejaponica/api/test/mock"
 )
@@ -360,7 +359,7 @@ func TestHandlerDetailAdmin_DatabaseErrorIsInternalError(t *testing.T) {
 	}
 }
 
-func TestHandlerCreate_ReturnsCreatedSongWithEmptyWarnings(t *testing.T) {
+func TestHandlerCreate_ReturnsCreatedSongWithoutLyrics(t *testing.T) {
 	h, querier := newAdminHandler(t)
 	var sent db.CreateSongParams
 	expectCreateEcho(querier, &sent)
@@ -370,12 +369,17 @@ func TestHandlerCreate_ReturnsCreatedSongWithEmptyWarnings(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want 201", rec.Code)
 	}
-	var body song.SaveResponse
+	var body song.MetadataResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode body: %v", err)
 	}
-	if body.Slug != "izayoi" || body.Status != "draft" || body.Warnings == nil || len(body.Warnings) != 0 {
-		t.Errorf("body = %+v, want a draft izayoi with an empty warnings list", body)
+	if body.Slug != "izayoi" || body.Status != "draft" {
+		t.Errorf("body = %+v, want a draft izayoi", body)
+	}
+	for _, field := range []string{"lyrics", "footnotes", "warnings"} {
+		if strings.Contains(rec.Body.String(), `"`+field+`"`) {
+			t.Errorf("body = %s, want no %q because lyrics are not part of this endpoint", rec.Body.String(), field)
+		}
 	}
 }
 
@@ -397,25 +401,6 @@ func TestHandlerCreate_NormalizesBeforeSaving(t *testing.T) {
 	}
 }
 
-func TestHandlerCreate_UnusedFootnoteIsReturnedAsWarning(t *testing.T) {
-	h, querier := newAdminHandler(t)
-	var sent db.CreateSongParams
-	expectCreateEcho(querier, &sent)
-
-	rec := post(h, "/", `{"slug":"izayoi","title_ja":"十六夜","footnotes":[{"id":1,"text":"catatan"}]}`)
-
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("status = %d, want 201 because a warning does not block saving", rec.Code)
-	}
-	var body song.SaveResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
-		t.Fatalf("decode body: %v", err)
-	}
-	if len(body.Warnings) != 1 || body.Warnings[0].Path != "footnotes[0]" {
-		t.Errorf("warnings = %+v, want one warning at footnotes[0]", body.Warnings)
-	}
-}
-
 func TestHandlerCreate_InvalidFieldsAreUnprocessable(t *testing.T) {
 	h, _ := newAdminHandler(t)
 
@@ -432,36 +417,13 @@ func TestHandlerCreate_InvalidFieldsAreUnprocessable(t *testing.T) {
 	}
 }
 
-func TestHandlerCreate_InvalidLyricsAreUnprocessableWithPath(t *testing.T) {
+func TestHandlerCreate_LyricsInBodyAreRejected(t *testing.T) {
 	h, _ := newAdminHandler(t)
-	body := `{"slug":"izayoi","title_ja":"十六夜","lyrics":{"schemaVersion":1,"stanzas":[{"lines":[{"ja":"あ","romaji":"a"}],"translations":[{"span":2,"text":"uji"}]}]}}`
 
-	rec := post(h, "/", body)
+	rec := post(h, "/", `{"slug":"izayoi","title_ja":"十六夜","lyrics":{"schemaVersion":1,"stanzas":[]}}`)
 
-	if rec.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("status = %d, want 422", rec.Code)
-	}
-	var issues []lyrics.Issue
-	if err := json.Unmarshal(errorDetails(t, rec)["lyrics"], &issues); err != nil {
-		t.Fatalf("decode lyrics details: %v", err)
-	}
-	if len(issues) != 1 || issues[0].Path != "stanzas[0].translations" {
-		t.Errorf("issues = %+v, want one issue at stanzas[0].translations", issues)
-	}
-}
-
-func TestHandlerCreate_FieldAndLyricsErrorsAreReportedTogether(t *testing.T) {
-	h, _ := newAdminHandler(t)
-	body := `{"slug":"Bad Slug","title_ja":"十六夜","lyrics":{"schemaVersion":1,"stanzas":[{"lines":[{"ja":"あ","romaji":"a"}],"translations":[{"span":2,"text":"uji"}]}]}}`
-
-	rec := post(h, "/", body)
-
-	details := errorDetails(t, rec)
-	if _, ok := details["slug"]; !ok {
-		t.Errorf("details = %v, want a slug error", details)
-	}
-	if _, ok := details["lyrics"]; !ok {
-		t.Errorf("details = %v, want a lyrics error", details)
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400 because lyrics are sent to their own endpoint", rec.Code)
 	}
 }
 
@@ -571,17 +533,13 @@ func TestHandlerUpdate_NormalizesBeforeSaving(t *testing.T) {
 	}
 }
 
-func TestHandlerUpdate_LyricsInBodyAreIgnored(t *testing.T) {
-	h, querier := newAdminHandler(t)
-	expectCurrentSong(querier, db.Song{ID: 5, Slug: "izayoi", Status: "draft"})
-	var sent db.UpdateSongParams
-	expectUpdateEchoSong(querier, &sent)
+func TestHandlerUpdate_LyricsInBodyAreRejected(t *testing.T) {
+	h, _ := newAdminHandler(t)
 
-	// THE LYRICS ARE INVALID ON PURPOSE, THEY MUST NOT BE VALIDATED BECAUSE THIS ENDPOINT NEVER SAVES THEM
-	rec := put(h, "/5", `{"slug":"izayoi","title_ja":"十六夜","status":"draft","lyrics":{"schemaVersion":0,"stanzas":[]},"footnotes":[{"id":9,"text":"x"}]}`)
+	rec := put(h, "/5", `{"slug":"izayoi","title_ja":"十六夜","status":"draft","lyrics":{"schemaVersion":1,"stanzas":[]},"footnotes":[]}`)
 
-	if rec.Code != http.StatusOK {
-		t.Errorf("status = %d, want 200 because lyrics and footnotes are ignored", rec.Code)
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400 because lyrics are sent to their own endpoint", rec.Code)
 	}
 }
 

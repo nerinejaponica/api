@@ -5,9 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nerinejaponica/api/internal/lyrics"
 	"github.com/nerinejaponica/api/internal/song"
-	"github.com/nerinejaponica/api/test/fixture"
 )
 
 // validRequest IS THE SMALLEST REQUEST THAT PASSES VALIDATION
@@ -223,82 +221,4 @@ func TestValidate_EveryBrokenFieldIsReported(t *testing.T) {
 	for _, field := range []string{"slug", "title_ja", "status", "year"} {
 		assertFieldError(t, errs, field)
 	}
-}
-
-func TestLyricsDocument_NotSentGivesEmptyDocument(t *testing.T) {
-	doc := validRequest().LyricsDocument()
-
-	if doc.SchemaVersion != 1 || doc.Stanzas == nil || len(doc.Stanzas) != 0 {
-		t.Errorf("doc = %+v, want schema version 1 and an empty non-nil stanza list", doc)
-	}
-}
-
-func TestLyricsDocument_MissingListsBecomeEmptyNotNull(t *testing.T) {
-	req := validRequest()
-	req.Lyrics = &lyrics.Document{SchemaVersion: 1, Stanzas: []lyrics.Stanza{{}}}
-
-	raw, err := json.Marshal(req.LyricsDocument())
-
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
-	}
-	if want := `{"schemaVersion":1,"stanzas":[{"lines":[],"translations":[]}]}`; string(raw) != want {
-		t.Errorf("lyrics = %s, want %s", raw, want)
-	}
-}
-
-func TestLyricsDocument_KeepsTheSentContent(t *testing.T) {
-	req := validRequest()
-	doc := fixture.Doc(fixture.Stanza(2, 2))
-	req.Lyrics = &doc
-
-	got := req.LyricsDocument()
-
-	if len(got.Stanzas) != 1 || len(got.Stanzas[0].Lines) != 2 || got.Stanzas[0].Translations[0].Span != 2 {
-		t.Errorf("doc = %+v, want the sent stanza unchanged", got)
-	}
-}
-
-func TestFootnoteList_NotSentIsEmptyNotNil(t *testing.T) {
-	got := validRequest().FootnoteList()
-
-	if got == nil || len(got) != 0 {
-		t.Errorf("footnotes = %#v, want an empty non-nil list", got)
-	}
-}
-
-func TestValidateLyrics_NotSentIsValid(t *testing.T) {
-	got := validRequest().ValidateLyrics()
-
-	fixture.AssertIssues(t, got, nil, nil)
-}
-
-func TestValidateLyrics_SpanMismatchIsError(t *testing.T) {
-	req := validRequest()
-	doc := fixture.Doc(fixture.Stanza(1, 2))
-	req.Lyrics = &doc
-
-	got := req.ValidateLyrics()
-
-	fixture.AssertIssues(t, got, []string{"stanzas[0].translations"}, nil)
-}
-
-func TestValidateLyrics_MissingSchemaVersionIsError(t *testing.T) {
-	req := validRequest()
-	req.Lyrics = &lyrics.Document{Stanzas: []lyrics.Stanza{}}
-
-	got := req.ValidateLyrics()
-
-	if got.OK() {
-		t.Errorf("result = %+v, want an error for the missing schema version", got)
-	}
-}
-
-func TestValidateLyrics_UnusedFootnoteIsOnlyAWarning(t *testing.T) {
-	req := validRequest()
-	req.Footnotes = []lyrics.Footnote{{ID: 1, Text: "catatan"}}
-
-	got := req.ValidateLyrics()
-
-	fixture.AssertIssues(t, got, nil, []string{"footnotes[0]"})
 }
