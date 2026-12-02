@@ -838,3 +838,71 @@ func TestLyricsResponseWithWarnings_SetsTheGivenWarnings(t *testing.T) {
 		t.Errorf("warnings = %#v, want the given warning", got.Warnings)
 	}
 }
+
+func TestDelete_DeletedRowIsSuccess(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().DeleteDraftSong(gomock.Any(), int64(7)).Return(int64(1), nil)
+
+	err := svc.Delete(context.Background(), 7)
+
+	if err != nil {
+		t.Errorf("err = %v, want nil", err)
+	}
+}
+
+func TestDelete_DeletedRowDoesNotLookTheSongUp(t *testing.T) {
+	svc, querier := newService(t)
+	// NO GetSongByID EXPECTATION, THE MOCK FAILS THE TEST IF IT IS CALLED
+	querier.EXPECT().DeleteDraftSong(gomock.Any(), gomock.Any()).Return(int64(1), nil)
+
+	_ = svc.Delete(context.Background(), 7)
+}
+
+func TestDelete_NothingDeletedAndNoSongIsNotFound(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().DeleteDraftSong(gomock.Any(), int64(7)).Return(int64(0), nil)
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(7)).Return(db.Song{}, pgx.ErrNoRows)
+
+	err := svc.Delete(context.Background(), 7)
+
+	if !errors.Is(err, song.ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestDelete_NothingDeletedAndSongExistsIsPublished(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().DeleteDraftSong(gomock.Any(), int64(7)).Return(int64(0), nil)
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(7)).Return(db.Song{ID: 7, Status: "published"}, nil)
+
+	err := svc.Delete(context.Background(), 7)
+
+	if !errors.Is(err, song.ErrPublished) {
+		t.Errorf("err = %v, want ErrPublished", err)
+	}
+}
+
+func TestDelete_DeleteErrorIsWrapped(t *testing.T) {
+	svc, querier := newService(t)
+	boom := errors.New("connection lost")
+	querier.EXPECT().DeleteDraftSong(gomock.Any(), gomock.Any()).Return(int64(0), boom)
+
+	err := svc.Delete(context.Background(), 7)
+
+	if !errors.Is(err, boom) || errors.Is(err, song.ErrNotFound) || errors.Is(err, song.ErrPublished) {
+		t.Errorf("err = %v, want the database error wrapped and neither ErrNotFound nor ErrPublished", err)
+	}
+}
+
+func TestDelete_LookupErrorIsWrapped(t *testing.T) {
+	svc, querier := newService(t)
+	boom := errors.New("connection lost")
+	querier.EXPECT().DeleteDraftSong(gomock.Any(), gomock.Any()).Return(int64(0), nil)
+	querier.EXPECT().GetSongByID(gomock.Any(), gomock.Any()).Return(db.Song{}, boom)
+
+	err := svc.Delete(context.Background(), 7)
+
+	if !errors.Is(err, boom) || errors.Is(err, song.ErrNotFound) || errors.Is(err, song.ErrPublished) {
+		t.Errorf("err = %v, want the database error wrapped and neither ErrNotFound nor ErrPublished", err)
+	}
+}
