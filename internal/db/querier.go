@@ -50,6 +50,8 @@ type Querier interface {
 	ListSources(ctx context.Context) ([]Source, error)
 	ListTags(ctx context.Context) ([]Tag, error)
 	UpdateSong(ctx context.Context, arg UpdateSongParams) (Song, error)
+	// Hanya lyrics dan footnotes; status, slug, dan published_at tidak disentuh.
+	UpdateSongLyrics(ctx context.Context, arg UpdateSongLyricsParams) (Song, error)
 	UpsertSiteSetting(ctx context.Context, arg UpsertSiteSettingParams) (SiteSetting, error)
 }
 
