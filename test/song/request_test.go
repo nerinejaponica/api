@@ -143,6 +143,13 @@ func TestValidate_TitleOf201CharactersIsTooLong(t *testing.T) {
 	assertFieldError(t, req.Validate(), "title_ja")
 }
 
+func TestValidate_EmptyStatusIsInvalid(t *testing.T) {
+	req := validRequest()
+	req.Status = ""
+
+	assertFieldError(t, req.Validate(), "status")
+}
+
 func TestValidate_UnknownStatusIsInvalid(t *testing.T) {
 	req := validRequest()
 	req.Status = "archived"
