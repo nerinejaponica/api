@@ -31,6 +31,7 @@ func (h *Handler) AdminRoutes() chi.Router {
 	r.Get("/{id}", h.detailAdmin)
 	r.Post("/", h.create)
 	r.Put("/{id}", h.update)
+	r.Put("/{id}/lyrics", h.updateLyrics)
 	return r
 }
 
@@ -175,6 +176,41 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	}
 	// SUCCESS UPDATE SONG
 	httpx.JSON(w, http.StatusOK, song)
+}
+
+func (h *Handler) updateLyrics(w http.ResponseWriter, r *http.Request) {
+	// PARSE ID FROM PATH
+	id, ok := parseID(w, r)
+	if !ok {
+		return
+	}
+
+	// DECODE REQUEST BODY, SONG INFORMATION IS NOT PART OF THIS ENDPOINT
+	var req LyricsRequest
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		httpx.Error(w, http.StatusBadRequest, constant.CodeInvalidJSON, err.Error(), nil)
+		return
+	}
+
+	// VALIDATE LYRICS, ERRORS KEEP THEIR PATH SO THE EDITOR CAN POINT AT THE LINE
+	result := req.Validate()
+	if !result.OK() {
+		httpx.Error(w, http.StatusUnprocessableEntity, constant.CodeValidationFailed, constant.MsgLyricsInvalid, map[string]any{"lyrics": result.Errors})
+		return
+	}
+
+	// UPDATE LYRICS
+	saved, err := h.svc.UpdateLyrics(r.Context(), id, req)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		httpx.Error(w, http.StatusNotFound, constant.CodeNotFound, constant.MsgSongNotFound, nil)
+		return
+	case err != nil:
+		httpx.InternalError(w, r, err)
+		return
+	}
+	// SUCCESS UPDATE LYRICS, WARNINGS DO NOT BLOCK SAVING BUT ARE SHOWN TO THE EDITOR
+	httpx.JSON(w, http.StatusOK, saved.WithWarnings(result.Warnings))
 }
 
 // parseID READS THE SONG ID FROM THE PATH, A REAL ID IS A POSITIVE WHOLE NUMBER, AND WRITES THE ERROR WHEN IT IS NOT

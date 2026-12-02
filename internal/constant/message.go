@@ -6,6 +6,7 @@ const (
 	MsgRouteNotFound    = "Endpoint tidak ditemukan."
 	MsgMethodNotAllowed = "Method tidak didukung untuk endpoint ini."
 	MsgSongInvalid      = "Data lagu tidak valid."
+	MsgLyricsInvalid    = "Lirik tidak valid."
 	MsgSlugTakenClient  = "Slug sudah dipakai lagu lain."
 	MsgSlugLockedClient = "Slug tidak bisa diubah karena lagu pernah dipublikasikan."
 	MsgSlugTaken        = "slug sudah dipakai"
