@@ -843,3 +843,82 @@ func TestHandlerUpdateLyrics_DatabaseErrorIsInternalError(t *testing.T) {
 		t.Errorf("status = %d, want 500", rec.Code)
 	}
 }
+
+// del SENDS ONE DELETE REQUEST AND RETURNS THE RECORDED RESPONSE
+func del(h http.Handler, target string) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, target, nil))
+	return rec
+}
+
+func TestHandlerDelete_DeletedSongIsNoContent(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	querier.EXPECT().DeleteDraftSong(gomock.Any(), int64(5)).Return(int64(1), nil)
+
+	rec := del(h, "/5")
+
+	if rec.Code != http.StatusNoContent {
+		t.Errorf("status = %d, want 204", rec.Code)
+	}
+	if rec.Body.Len() != 0 {
+		t.Errorf("body = %q, want empty", rec.Body.String())
+	}
+}
+
+func TestHandlerDelete_UnknownSongIsNotFound(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	querier.EXPECT().DeleteDraftSong(gomock.Any(), int64(5)).Return(int64(0), nil)
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(5)).Return(db.Song{}, pgx.ErrNoRows)
+
+	rec := del(h, "/5")
+
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want 404", rec.Code)
+	}
+}
+
+func TestHandlerDelete_PublishedSongIsConflict(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	querier.EXPECT().DeleteDraftSong(gomock.Any(), int64(5)).Return(int64(0), nil)
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(5)).Return(db.Song{ID: 5, Status: "published"}, nil)
+
+	rec := del(h, "/5")
+
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("status = %d, want 409", rec.Code)
+	}
+	var body struct {
+		Error struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if body.Error.Code != "song_published" {
+		t.Errorf("code = %q, want song_published", body.Error.Code)
+	}
+}
+
+func TestHandlerDelete_InvalidIDIsBadRequest(t *testing.T) {
+	h, _ := newAdminHandler(t)
+
+	for _, id := range []string{"abc", "0", "-1"} {
+		rec := del(h, "/"+id)
+
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("id %q: status = %d, want 400", id, rec.Code)
+		}
+	}
+}
+
+func TestHandlerDelete_DatabaseErrorIsInternalError(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	querier.EXPECT().DeleteDraftSong(gomock.Any(), gomock.Any()).Return(int64(0), errors.New("connection lost"))
+
+	rec := del(h, "/5")
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500", rec.Code)
+	}
+}
