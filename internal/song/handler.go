@@ -32,6 +32,7 @@ func (h *Handler) AdminRoutes() chi.Router {
 	r.Post("/", h.create)
 	r.Put("/{id}", h.update)
 	r.Put("/{id}/lyrics", h.updateLyrics)
+	r.Delete("/{id}", h.delete)
 	return r
 }
 
@@ -211,6 +212,30 @@ func (h *Handler) updateLyrics(w http.ResponseWriter, r *http.Request) {
 	}
 	// SUCCESS UPDATE LYRICS, WARNINGS DO NOT BLOCK SAVING BUT ARE SHOWN TO THE EDITOR
 	httpx.JSON(w, http.StatusOK, saved.WithWarnings(result.Warnings))
+}
+
+func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
+	// PARSE ID FROM PATH
+	id, ok := parseID(w, r)
+	if !ok {
+		return
+	}
+
+	// DELETE SONG, A PUBLISHED SONG MUST BE UNPUBLISHED FIRST BECAUSE PUBLIC LINKS USE ITS SLUG
+	err := h.svc.Delete(r.Context(), id)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		httpx.Error(w, http.StatusNotFound, constant.CodeNotFound, constant.MsgSongNotFound, nil)
+		return
+	case errors.Is(err, ErrPublished):
+		httpx.Error(w, http.StatusConflict, constant.CodeSongPublished, constant.MsgSongPublishedClient, nil)
+		return
+	case err != nil:
+		httpx.InternalError(w, r, err)
+		return
+	}
+	// SUCCESS DELETE SONG, NOTHING LEFT TO RETURN
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // parseID READS THE SONG ID FROM THE PATH, A REAL ID IS A POSITIVE WHOLE NUMBER, AND WRITES THE ERROR WHEN IT IS NOT

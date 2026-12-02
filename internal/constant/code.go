@@ -7,6 +7,7 @@ const (
 	CodeInvalidQuery     = "invalid_query"
 	CodeSlugTaken        = "slug_taken"
 	CodeSlugLocked       = "slug_locked"
+	CodeSongPublished    = "song_published"
 	CodeNotFound         = "not_found"
 	CodeMethodNotAllowed = "method_not_allowed"
 	CodeServerInitFailed = "server_init_failed"
