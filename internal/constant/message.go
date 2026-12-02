@@ -7,6 +7,7 @@ const (
 	MsgMethodNotAllowed = "Method tidak didukung untuk endpoint ini."
 	MsgSongInvalid      = "Data lagu tidak valid."
 	MsgSlugTakenClient  = "Slug sudah dipakai lagu lain."
+	MsgSlugLockedClient = "Slug tidak bisa diubah karena lagu pernah dipublikasikan."
 	MsgSlugTaken        = "slug sudah dipakai"
 	MsgSlugLocked       = "slug terkunci setelah lagu pernah dipublikasikan"
 	MsgSongNotFound     = "Lagu tidak ditemukan."
