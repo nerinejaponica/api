@@ -12,6 +12,7 @@ const (
 	MsgSlugTaken        = "slug sudah dipakai"
 	MsgSlugLocked       = "slug terkunci setelah lagu pernah dipublikasikan"
 	MsgSongNotFound     = "Lagu tidak ditemukan."
+	MsgSongPublished    = "lagu masih published"
 
 	MsgFieldRequired    = "wajib diisi"
 	MsgSlugFormat       = "hanya huruf kecil, angka, dan tanda hubung (contoh: izayoi-lionheart)"

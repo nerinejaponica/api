@@ -217,6 +217,21 @@ func (mr *MockQuerierMockRecorder) CreateTag(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateTag", reflect.TypeOf((*MockQuerier)(nil).CreateTag), ctx, arg)
 }
 
+// DeleteDraftSong mocks base method.
+func (m *MockQuerier) DeleteDraftSong(ctx context.Context, id int64) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteDraftSong", ctx, id)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteDraftSong indicates an expected call of DeleteDraftSong.
+func (mr *MockQuerierMockRecorder) DeleteDraftSong(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteDraftSong", reflect.TypeOf((*MockQuerier)(nil).DeleteDraftSong), ctx, id)
+}
+
 // DeleteLiterature mocks base method.
 func (m *MockQuerier) DeleteLiterature(ctx context.Context, id int64) (int64, error) {
 	m.ctrl.T.Helper()

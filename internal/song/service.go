@@ -19,6 +19,7 @@ var (
 	ErrSlugTaken  = errors.New(constant.MsgSlugTaken)
 	ErrSlugLocked = errors.New(constant.MsgSlugLocked)
 	ErrNotFound   = errors.New(constant.MsgSongNotFound)
+	ErrPublished  = errors.New(constant.MsgSongPublished)
 )
 
 type Service struct {
@@ -220,6 +221,29 @@ func (s *Service) UpdateLyrics(ctx context.Context, id int64, req LyricsRequest)
 		return LyricsResponse{}, fmt.Errorf("update song lyrics: %w", err)
 	}
 	return toLyricsResponse(row), nil
+}
+
+// Delete REMOVES A SONG THAT IS NOT PUBLISHED, PUBLIC LINKS USE THE SLUG, SO A PUBLISHED SONG MUST BE UNPUBLISHED FIRST
+func (s *Service) Delete(ctx context.Context, id int64) error {
+	// DELETE IN ONE STATEMENT, THE STATUS CHECK IS PART OF IT SO A SONG PUBLISHED IN BETWEEN IS NEVER DELETED
+	deleted, err := s.q.DeleteDraftSong(ctx, id)
+	if err != nil {
+		return fmt.Errorf("delete song: %w", err)
+	}
+	if deleted > 0 {
+		return nil
+	}
+
+	// NOTHING WAS DELETED, FIND OUT WHETHER THE SONG IS MISSING OR PUBLISHED
+	_, err = s.q.GetSongByID(ctx, id)
+	// TREAT NO ROWS AS NOT FOUND
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("get song after delete: %w", err)
+	}
+	return ErrPublished
 }
 
 // mediaLinksJSON RETURNS THE SENT MEDIA LINKS, OR AN EMPTY OBJECT WHEN NOT SENT
