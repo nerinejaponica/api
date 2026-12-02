@@ -14,7 +14,9 @@ import (
 
 	"github.com/nerinejaponica/api/internal/db"
 	"github.com/nerinejaponica/api/internal/httpx"
+	"github.com/nerinejaponica/api/internal/lyrics"
 	"github.com/nerinejaponica/api/internal/song"
+	"github.com/nerinejaponica/api/test/fixture"
 	"github.com/nerinejaponica/api/test/mock"
 )
 
@@ -731,5 +733,108 @@ func TestUpdate_OtherDatabaseErrorIsWrapped(t *testing.T) {
 
 	if !errors.Is(err, dbErr) || errors.Is(err, song.ErrSlugTaken) || errors.Is(err, song.ErrNotFound) {
 		t.Errorf("err = %v, want it to wrap %v only", err, dbErr)
+	}
+}
+
+func TestUpdateLyrics_SendsLyricsAndFootnotesAsJSON(t *testing.T) {
+	svc, querier := newService(t)
+	var sent db.UpdateSongLyricsParams
+	querier.EXPECT().UpdateSongLyrics(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, arg db.UpdateSongLyricsParams) (db.Song, error) {
+			sent = arg
+			return db.Song{ID: arg.ID, Lyrics: arg.Lyrics, Footnotes: arg.Footnotes}, nil
+		})
+	doc := fixture.Doc(fixture.TextStanza("あ[^1]", "a", "uji"))
+	req := song.LyricsRequest{Lyrics: &doc, Footnotes: []lyrics.Footnote{{ID: 1, Text: "catatan"}}}
+
+	_, err := svc.UpdateLyrics(context.Background(), 7, req)
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if sent.ID != 7 {
+		t.Errorf("id = %d, want 7", sent.ID)
+	}
+	wantLyrics := `{"schemaVersion":1,"stanzas":[{"lines":[{"ja":"あ[^1]","romaji":"a"}],"translations":[{"span":1,"text":"uji"}]}]}`
+	if string(sent.Lyrics) != wantLyrics {
+		t.Errorf("lyrics = %s, want %s", sent.Lyrics, wantLyrics)
+	}
+	if string(sent.Footnotes) != `[{"id":1,"text":"catatan"}]` {
+		t.Errorf("footnotes = %s, want the sent footnote", sent.Footnotes)
+	}
+}
+
+func TestUpdateLyrics_NotSentBecomesEmptyDefaults(t *testing.T) {
+	svc, querier := newService(t)
+	var sent db.UpdateSongLyricsParams
+	querier.EXPECT().UpdateSongLyrics(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, arg db.UpdateSongLyricsParams) (db.Song, error) {
+			sent = arg
+			return db.Song{ID: arg.ID}, nil
+		})
+
+	_, err := svc.UpdateLyrics(context.Background(), 7, song.LyricsRequest{})
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if string(sent.Lyrics) != `{"schemaVersion":1,"stanzas":[]}` || string(sent.Footnotes) != `[]` {
+		t.Errorf("lyrics/footnotes = %s/%s, want an empty document and an empty list", sent.Lyrics, sent.Footnotes)
+	}
+}
+
+func TestUpdateLyrics_ReturnsTheSavedRowWithEmptyWarnings(t *testing.T) {
+	svc, querier := newService(t)
+	updatedAt := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	querier.EXPECT().UpdateSongLyrics(gomock.Any(), gomock.Any()).Return(db.Song{
+		ID: 7, Lyrics: json.RawMessage(`{"schemaVersion":1,"stanzas":[]}`), Footnotes: json.RawMessage(`[]`), UpdatedAt: updatedAt,
+	}, nil)
+
+	got, err := svc.UpdateLyrics(context.Background(), 7, song.LyricsRequest{})
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if got.ID != 7 || !got.UpdatedAt.Equal(updatedAt) || got.Warnings == nil || len(got.Warnings) != 0 {
+		t.Errorf("got %+v, want the saved row with an empty non-nil warnings list", got)
+	}
+}
+
+func TestUpdateLyrics_NoRowsIsNotFound(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().UpdateSongLyrics(gomock.Any(), gomock.Any()).Return(db.Song{}, pgx.ErrNoRows)
+
+	_, err := svc.UpdateLyrics(context.Background(), 7, song.LyricsRequest{})
+
+	if !errors.Is(err, song.ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestUpdateLyrics_DatabaseErrorIsWrapped(t *testing.T) {
+	svc, querier := newService(t)
+	boom := errors.New("connection lost")
+	querier.EXPECT().UpdateSongLyrics(gomock.Any(), gomock.Any()).Return(db.Song{}, boom)
+
+	_, err := svc.UpdateLyrics(context.Background(), 7, song.LyricsRequest{})
+
+	if !errors.Is(err, boom) || errors.Is(err, song.ErrNotFound) {
+		t.Errorf("err = %v, want the database error wrapped and not ErrNotFound", err)
+	}
+}
+
+func TestLyricsResponseWithWarnings_KeepsEmptyListWhenNilIsGiven(t *testing.T) {
+	got := song.LyricsResponse{Warnings: []lyrics.Issue{}}.WithWarnings(nil)
+
+	if got.Warnings == nil || len(got.Warnings) != 0 {
+		t.Errorf("warnings = %#v, want an empty non-nil list", got.Warnings)
+	}
+}
+
+func TestLyricsResponseWithWarnings_SetsTheGivenWarnings(t *testing.T) {
+	got := song.LyricsResponse{Warnings: []lyrics.Issue{}}.WithWarnings([]lyrics.Issue{{Path: "footnotes[0]"}})
+
+	if len(got.Warnings) != 1 || got.Warnings[0].Path != "footnotes[0]" {
+		t.Errorf("warnings = %#v, want the given warning", got.Warnings)
 	}
 }
