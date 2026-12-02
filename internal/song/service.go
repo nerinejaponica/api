@@ -2,6 +2,7 @@ package song
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -191,6 +192,34 @@ func (s *Service) Update(ctx context.Context, id int64, req SaveRequest) (Metada
 		return MetadataResponse{}, fmt.Errorf("update song: %w", err)
 	}
 	return toMetadata(row), nil
+}
+
+// UpdateLyrics REPLACES THE LYRICS AND FOOTNOTES OF A SONG, STATUS AND SLUG STAY AS THEY ARE
+func (s *Service) UpdateLyrics(ctx context.Context, id int64, req LyricsRequest) (LyricsResponse, error) {
+	// ENCODE LYRICS AND FOOTNOTES, DEFAULTS COME FROM GO AND NEVER FROM THE DATABASE
+	lyricsJSON, err := json.Marshal(req.Document())
+	if err != nil {
+		return LyricsResponse{}, fmt.Errorf("encode lyrics: %w", err)
+	}
+	footnotesJSON, err := json.Marshal(req.FootnoteList())
+	if err != nil {
+		return LyricsResponse{}, fmt.Errorf("encode footnotes: %w", err)
+	}
+
+	// REPLACE LYRICS AND FOOTNOTES IN ONE STATEMENT, NO READ BEFORE BECAUSE NO RULE DEPENDS ON THE CURRENT SONG
+	row, err := s.q.UpdateSongLyrics(ctx, db.UpdateSongLyricsParams{
+		ID:        id,
+		Lyrics:    lyricsJSON,
+		Footnotes: footnotesJSON,
+	})
+	// TREAT NO ROWS AS NOT FOUND
+	if errors.Is(err, pgx.ErrNoRows) {
+		return LyricsResponse{}, ErrNotFound
+	}
+	if err != nil {
+		return LyricsResponse{}, fmt.Errorf("update song lyrics: %w", err)
+	}
+	return toLyricsResponse(row), nil
 }
 
 // mediaLinksJSON RETURNS THE SENT MEDIA LINKS, OR AN EMPTY OBJECT WHEN NOT SENT

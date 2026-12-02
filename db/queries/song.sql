@@ -44,6 +44,15 @@ SET slug = sqlc.arg(slug),
 WHERE id = sqlc.arg(id)
 RETURNING *;
 
+-- name: UpdateSongLyrics :one
+-- Hanya lyrics dan footnotes; status, slug, dan published_at tidak disentuh.
+UPDATE songs
+SET lyrics = sqlc.arg(lyrics)::jsonb,
+    footnotes = sqlc.arg(footnotes)::jsonb,
+    updated_at = now()
+WHERE id = sqlc.arg(id)
+RETURNING *;
+
 -- name: ListPublishedSongs :many
 -- Keyset: urutan published_at DESC, id DESC; ambil page_size (limit+1) baris setelah cursor.
 SELECT id, slug, title_ja, status, published_at

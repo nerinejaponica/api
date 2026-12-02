@@ -326,3 +326,44 @@ func (q *Queries) UpdateSong(ctx context.Context, arg UpdateSongParams) (Song, e
 	)
 	return i, err
 }
+
+const updateSongLyrics = `-- name: UpdateSongLyrics :one
+UPDATE songs
+SET lyrics = $1::jsonb,
+    footnotes = $2::jsonb,
+    updated_at = now()
+WHERE id = $3
+RETURNING id, slug, title_ja, status, published_at, title_romaji, title_id, cover_url, year, album, description, lyricist, composer, media_links, lyrics, footnotes, updated_at
+`
+
+type UpdateSongLyricsParams struct {
+	Lyrics    json.RawMessage
+	Footnotes json.RawMessage
+	ID        int64
+}
+
+// Hanya lyrics dan footnotes; status, slug, dan published_at tidak disentuh.
+func (q *Queries) UpdateSongLyrics(ctx context.Context, arg UpdateSongLyricsParams) (Song, error) {
+	row := q.db.QueryRow(ctx, updateSongLyrics, arg.Lyrics, arg.Footnotes, arg.ID)
+	var i Song
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.TitleJa,
+		&i.Status,
+		&i.PublishedAt,
+		&i.TitleRomaji,
+		&i.TitleID,
+		&i.CoverUrl,
+		&i.Year,
+		&i.Album,
+		&i.Description,
+		&i.Lyricist,
+		&i.Composer,
+		&i.MediaLinks,
+		&i.Lyrics,
+		&i.Footnotes,
+		&i.UpdatedAt,
+	)
+	return i, err
+}

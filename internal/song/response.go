@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/nerinejaponica/api/internal/db"
+	"github.com/nerinejaponica/api/internal/lyrics"
 )
 
 type Response struct {
@@ -56,6 +57,15 @@ type MetadataResponse struct {
 	UpdatedAt   time.Time       `json:"updated_at"`
 }
 
+// LyricsResponse IS THE LYRICS OF A SONG PLUS WARNINGS, WHICH DO NOT BLOCK SAVING
+type LyricsResponse struct {
+	ID        int64           `json:"id"`
+	Lyrics    json.RawMessage `json:"lyrics"`
+	Footnotes json.RawMessage `json:"footnotes"`
+	UpdatedAt time.Time       `json:"updated_at"`
+	Warnings  []lyrics.Issue  `json:"warnings"`
+}
+
 // MAP DATABASE MODEL INTO API RESPONSE
 func toResponse(s db.ListAdminSongsRow) Response {
 	return Response{
@@ -88,6 +98,25 @@ func toDetail(s db.Song) DetailResponse {
 		PublishedAt: s.PublishedAt,
 		UpdatedAt:   s.UpdatedAt,
 	}
+}
+
+// MAP FULL DATABASE MODEL INTO LYRICS RESPONSE, WARNINGS ARE ADDED BY THE CALLER AND NEVER null
+func toLyricsResponse(s db.Song) LyricsResponse {
+	return LyricsResponse{
+		ID:        s.ID,
+		Lyrics:    s.Lyrics,
+		Footnotes: s.Footnotes,
+		UpdatedAt: s.UpdatedAt,
+		Warnings:  []lyrics.Issue{},
+	}
+}
+
+// WithWarnings SETS THE WARNINGS OF THE RESPONSE, NEVER null
+func (r LyricsResponse) WithWarnings(warnings []lyrics.Issue) LyricsResponse {
+	if warnings != nil {
+		r.Warnings = warnings
+	}
+	return r
 }
 
 // MAP FULL DATABASE MODEL INTO METADATA RESPONSE
