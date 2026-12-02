@@ -25,6 +25,25 @@ VALUES (
 )
 RETURNING *;
 
+-- name: UpdateSong :one
+UPDATE songs
+SET slug = sqlc.arg(slug),
+    title_ja = sqlc.arg(title_ja),
+    title_romaji = sqlc.narg(title_romaji),
+    title_id = sqlc.narg(title_id),
+    cover_url = sqlc.narg(cover_url),
+    year = sqlc.narg(year),
+    album = sqlc.narg(album),
+    description = sqlc.narg(description),
+    lyricist = sqlc.narg(lyricist),
+    composer = sqlc.narg(composer),
+    media_links = sqlc.arg(media_links)::jsonb,
+    status = sqlc.arg(status),
+    published_at = sqlc.narg(published_at),
+    updated_at = now()
+WHERE id = sqlc.arg(id)
+RETURNING *;
+
 -- name: ListPublishedSongs :many
 -- Keyset: urutan published_at DESC, id DESC; ambil page_size (limit+1) baris setelah cursor.
 SELECT id, slug, title_ja, status, published_at

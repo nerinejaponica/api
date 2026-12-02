@@ -562,6 +562,21 @@ func (mr *MockQuerierMockRecorder) ListTags(ctx any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTags", reflect.TypeOf((*MockQuerier)(nil).ListTags), ctx)
 }
 
+// UpdateSong mocks base method.
+func (m *MockQuerier) UpdateSong(ctx context.Context, arg db.UpdateSongParams) (db.Song, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateSong", ctx, arg)
+	ret0, _ := ret[0].(db.Song)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpdateSong indicates an expected call of UpdateSong.
+func (mr *MockQuerierMockRecorder) UpdateSong(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateSong", reflect.TypeOf((*MockQuerier)(nil).UpdateSong), ctx, arg)
+}
+
 // UpsertSiteSetting mocks base method.
 func (m *MockQuerier) UpsertSiteSetting(ctx context.Context, arg db.UpsertSiteSettingParams) (db.SiteSetting, error) {
 	m.ctrl.T.Helper()
