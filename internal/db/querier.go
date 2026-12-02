@@ -30,8 +30,8 @@ type Querier interface {
 	DeletePost(ctx context.Context, id int64) (int64, error)
 	GetAdminByEmail(ctx context.Context, email string) (AdminUser, error)
 	GetArtistBySlug(ctx context.Context, slug string) (Artist, error)
-	GetLiteratureBySlug(ctx context.Context, slug string) (Literature, error)
 	GetPostBySlug(ctx context.Context, slug string) (Post, error)
+	GetPublishedLiteratureBySlug(ctx context.Context, slug string) (Literature, error)
 	GetPublishedSongBySlug(ctx context.Context, slug string) (Song, error)
 	GetSongByID(ctx context.Context, id int64) (Song, error)
 	GetSourceBySlug(ctx context.Context, slug string) (Source, error)
@@ -39,10 +39,11 @@ type Querier interface {
 	// Keyset: urutan id DESC (terbaru dibuat dulu), semua status; ambil page_size (limit+1) baris setelah cursor.
 	ListAdminSongs(ctx context.Context, arg ListAdminSongsParams) ([]ListAdminSongsRow, error)
 	ListArtists(ctx context.Context) ([]Artist, error)
-	ListLiterature(ctx context.Context) ([]ListLiteratureRow, error)
 	ListLiteratureTags(ctx context.Context, literatureID pgtype.Int8) ([]Tag, error)
 	ListPostTags(ctx context.Context, postID pgtype.Int8) ([]Tag, error)
 	ListPosts(ctx context.Context) ([]ListPostsRow, error)
+	// Keyset: urutan published_at DESC, id DESC; ambil page_size (limit+1) baris setelah cursor.
+	ListPublishedLiterature(ctx context.Context, arg ListPublishedLiteratureParams) ([]ListPublishedLiteratureRow, error)
 	// Keyset: urutan published_at DESC, id DESC; ambil page_size (limit+1) baris setelah cursor.
 	ListPublishedSongs(ctx context.Context, arg ListPublishedSongsParams) ([]ListPublishedSongsRow, error)
 	ListSiteSettings(ctx context.Context) ([]SiteSetting, error)

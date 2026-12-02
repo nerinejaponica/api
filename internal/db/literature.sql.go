@@ -81,12 +81,14 @@ func (q *Queries) DeleteLiterature(ctx context.Context, id int64) (int64, error)
 	return result.RowsAffected(), nil
 }
 
-const getLiteratureBySlug = `-- name: GetLiteratureBySlug :one
-SELECT id, slug, title_ja, title_id, original_author, year, aozora_url, cover_url, body, footnotes, status, published_at, updated_at FROM literature WHERE slug = $1
+const getPublishedLiteratureBySlug = `-- name: GetPublishedLiteratureBySlug :one
+SELECT id, slug, title_ja, title_id, original_author, year, aozora_url, cover_url, body, footnotes, status, published_at, updated_at
+FROM literature
+WHERE slug = $1 AND status = 'published'
 `
 
-func (q *Queries) GetLiteratureBySlug(ctx context.Context, slug string) (Literature, error) {
-	row := q.db.QueryRow(ctx, getLiteratureBySlug, slug)
+func (q *Queries) GetPublishedLiteratureBySlug(ctx context.Context, slug string) (Literature, error) {
+	row := q.db.QueryRow(ctx, getPublishedLiteratureBySlug, slug)
 	var i Literature
 	err := row.Scan(
 		&i.ID,
@@ -106,14 +108,25 @@ func (q *Queries) GetLiteratureBySlug(ctx context.Context, slug string) (Literat
 	return i, err
 }
 
-const listLiterature = `-- name: ListLiterature :many
+const listPublishedLiterature = `-- name: ListPublishedLiterature :many
 SELECT id, slug, title_ja, title_id, original_author, year, cover_url, status, published_at
 FROM literature
-ORDER BY published_at DESC NULLS LAST, id DESC
-LIMIT 50
+WHERE status = 'published'
+  AND (
+    $1::timestamptz IS NULL
+    OR (published_at, id) < ($1::timestamptz, $2::bigint)
+  )
+ORDER BY published_at DESC, id DESC
+LIMIT $3
 `
 
-type ListLiteratureRow struct {
+type ListPublishedLiteratureParams struct {
+	CursorPublishedAt *time.Time
+	CursorID          pgtype.Int8
+	PageSize          int32
+}
+
+type ListPublishedLiteratureRow struct {
 	ID             int64
 	Slug           string
 	TitleJa        string
@@ -125,15 +138,16 @@ type ListLiteratureRow struct {
 	PublishedAt    *time.Time
 }
 
-func (q *Queries) ListLiterature(ctx context.Context) ([]ListLiteratureRow, error) {
-	rows, err := q.db.Query(ctx, listLiterature)
+// Keyset: urutan published_at DESC, id DESC; ambil page_size (limit+1) baris setelah cursor.
+func (q *Queries) ListPublishedLiterature(ctx context.Context, arg ListPublishedLiteratureParams) ([]ListPublishedLiteratureRow, error) {
+	rows, err := q.db.Query(ctx, listPublishedLiterature, arg.CursorPublishedAt, arg.CursorID, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListLiteratureRow
+	var items []ListPublishedLiteratureRow
 	for rows.Next() {
-		var i ListLiteratureRow
+		var i ListPublishedLiteratureRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Slug,
