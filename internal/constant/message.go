@@ -8,6 +8,7 @@ const (
 	MsgSongInvalid      = "Data lagu tidak valid."
 	MsgSlugTakenClient  = "Slug sudah dipakai lagu lain."
 	MsgSlugTaken        = "slug sudah dipakai"
+	MsgSlugLocked       = "slug terkunci setelah lagu pernah dipublikasikan"
 	MsgSongNotFound     = "Lagu tidak ditemukan."
 
 	MsgFieldRequired    = "wajib diisi"
