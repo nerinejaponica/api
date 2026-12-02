@@ -531,3 +531,231 @@ func TestCreate_ReturnsTheSavedRow(t *testing.T) {
 		t.Errorf("got %+v, want the saved row mapped to a detail response", got)
 	}
 }
+
+// expectUpdateEcho MAKES THE MOCKED DATABASE SAVE EXACTLY WHAT IT RECEIVES AND REPORTS THE PARAMS
+func expectUpdateEcho(querier *mock.MockQuerier, sent *db.UpdateSongParams) {
+	querier.EXPECT().UpdateSong(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, arg db.UpdateSongParams) (db.Song, error) {
+			*sent = arg
+			return db.Song{
+				ID: arg.ID, Slug: arg.Slug, TitleJa: arg.TitleJa, Status: arg.Status,
+				PublishedAt: arg.PublishedAt, MediaLinks: arg.MediaLinks,
+			}, nil
+		})
+}
+
+func TestUpdate_UnknownIDIsNotFound(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(7)).Return(db.Song{}, pgx.ErrNoRows)
+
+	_, err := svc.Update(context.Background(), 7, validRequest())
+
+	if !errors.Is(err, song.ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestUpdate_GetDatabaseErrorIsWrappedNotNotFound(t *testing.T) {
+	svc, querier := newService(t)
+	dbErr := errors.New("connection lost")
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(7)).Return(db.Song{}, dbErr)
+
+	_, err := svc.Update(context.Background(), 7, validRequest())
+
+	if !errors.Is(err, dbErr) || errors.Is(err, song.ErrNotFound) {
+		t.Errorf("err = %v, want it to wrap %v and not be ErrNotFound", err, dbErr)
+	}
+}
+
+func TestUpdate_DraftStaysDraftWithoutPublishedAt(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(7)).Return(db.Song{ID: 7, Slug: "izayoi", Status: "draft"}, nil)
+	var sent db.UpdateSongParams
+	expectUpdateEcho(querier, &sent)
+
+	got, err := svc.Update(context.Background(), 7, validRequest())
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if sent.ID != 7 || sent.PublishedAt != nil || got.PublishedAt != nil {
+		t.Errorf("sent id %d, published_at sent %v, returned %v, want id 7 and nil for a draft", sent.ID, sent.PublishedAt, got.PublishedAt)
+	}
+}
+
+func TestUpdate_FirstPublishSetsPublishedAtToNow(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(7)).Return(db.Song{ID: 7, Slug: "izayoi", Status: "draft"}, nil)
+	var sent db.UpdateSongParams
+	expectUpdateEcho(querier, &sent)
+	before := time.Now().UTC().Add(-time.Second)
+	req := validRequest()
+	req.Status = song.StatusPublished
+
+	_, err := svc.Update(context.Background(), 7, req)
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if sent.PublishedAt == nil || sent.PublishedAt.Before(before) {
+		t.Errorf("published_at = %v, want a time close to now", sent.PublishedAt)
+	}
+}
+
+func TestUpdate_EditingPublishedSongKeepsPublishedAt(t *testing.T) {
+	svc, querier := newService(t)
+	first := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(7)).Return(db.Song{ID: 7, Slug: "izayoi", Status: "published", PublishedAt: &first}, nil)
+	var sent db.UpdateSongParams
+	expectUpdateEcho(querier, &sent)
+	req := validRequest()
+	req.Status = song.StatusPublished
+	req.TitleJA = "新しい題名"
+
+	_, err := svc.Update(context.Background(), 7, req)
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if sent.PublishedAt == nil || !sent.PublishedAt.Equal(first) {
+		t.Errorf("published_at = %v, want the first publish time %v", sent.PublishedAt, first)
+	}
+}
+
+func TestUpdate_UnpublishKeepsPublishedAt(t *testing.T) {
+	svc, querier := newService(t)
+	first := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(7)).Return(db.Song{ID: 7, Slug: "izayoi", Status: "published", PublishedAt: &first}, nil)
+	var sent db.UpdateSongParams
+	expectUpdateEcho(querier, &sent)
+	req := validRequest()
+	req.Status = song.StatusDraft
+
+	got, err := svc.Update(context.Background(), 7, req)
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if got.Status != "draft" || sent.PublishedAt == nil || !sent.PublishedAt.Equal(first) {
+		t.Errorf("status = %q, published_at = %v, want draft that keeps %v", got.Status, sent.PublishedAt, first)
+	}
+}
+
+func TestUpdate_SlugCanChangeWhileNeverPublished(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(7)).Return(db.Song{ID: 7, Slug: "old-slug", Status: "draft"}, nil)
+	var sent db.UpdateSongParams
+	expectUpdateEcho(querier, &sent)
+
+	got, err := svc.Update(context.Background(), 7, validRequest())
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if sent.Slug != "izayoi" || got.Slug != "izayoi" {
+		t.Errorf("slug sent %q, returned %q, want izayoi", sent.Slug, got.Slug)
+	}
+}
+
+func TestUpdate_ChangingSlugAfterPublishIsLockedEvenWhenDraftAgain(t *testing.T) {
+	svc, querier := newService(t)
+	first := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	// UpdateSong HAS NO EXPECTATION, SO THE TEST FAILS IF THE SERVICE CALLS IT
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(7)).Return(db.Song{ID: 7, Slug: "old-slug", Status: "draft", PublishedAt: &first}, nil)
+
+	_, err := svc.Update(context.Background(), 7, validRequest())
+
+	if !errors.Is(err, song.ErrSlugLocked) {
+		t.Errorf("err = %v, want ErrSlugLocked", err)
+	}
+}
+
+func TestUpdate_OptionalFieldsNotSentBecomeNull(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(7)).Return(db.Song{
+		ID: 7, Slug: "izayoi", Status: "draft", Album: pgtype.Text{String: "Album", Valid: true},
+	}, nil)
+	var sent db.UpdateSongParams
+	expectUpdateEcho(querier, &sent)
+
+	_, err := svc.Update(context.Background(), 7, validRequest())
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if sent.Album.Valid || sent.Year.Valid || sent.Composer.Valid {
+		t.Errorf("album/year/composer = %+v/%+v/%+v, want NULL because PUT replaces everything", sent.Album, sent.Year, sent.Composer)
+	}
+}
+
+func TestUpdate_SentFieldsAreSaved(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(7)).Return(db.Song{ID: 7, Slug: "izayoi", Status: "draft"}, nil)
+	var sent db.UpdateSongParams
+	expectUpdateEcho(querier, &sent)
+	req := validRequest()
+	req.Album = strPtr("Album Uji")
+	req.Year = int16Ptr(2020)
+
+	_, err := svc.Update(context.Background(), 7, req)
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if sent.Album.String != "Album Uji" || !sent.Year.Valid || sent.Year.Int16 != 2020 {
+		t.Errorf("album/year = %+v/%+v, want Album Uji and 2020", sent.Album, sent.Year)
+	}
+}
+
+func TestUpdate_MediaLinksDefaultToEmptyObjectWhenNotSent(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(7)).Return(db.Song{ID: 7, Slug: "izayoi", Status: "draft"}, nil)
+	var sent db.UpdateSongParams
+	expectUpdateEcho(querier, &sent)
+
+	_, err := svc.Update(context.Background(), 7, validRequest())
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if string(sent.MediaLinks) != `{}` {
+		t.Errorf("media_links = %s, want {}", sent.MediaLinks)
+	}
+}
+
+func TestUpdate_UniqueViolationBecomesSlugTaken(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(7)).Return(db.Song{ID: 7, Slug: "old-slug", Status: "draft"}, nil)
+	querier.EXPECT().UpdateSong(gomock.Any(), gomock.Any()).Return(db.Song{}, &pgconn.PgError{Code: "23505"})
+
+	_, err := svc.Update(context.Background(), 7, validRequest())
+
+	if !errors.Is(err, song.ErrSlugTaken) {
+		t.Errorf("err = %v, want ErrSlugTaken", err)
+	}
+}
+
+func TestUpdate_SongDeletedBetweenGetAndUpdateIsNotFound(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(7)).Return(db.Song{ID: 7, Slug: "izayoi", Status: "draft"}, nil)
+	querier.EXPECT().UpdateSong(gomock.Any(), gomock.Any()).Return(db.Song{}, pgx.ErrNoRows)
+
+	_, err := svc.Update(context.Background(), 7, validRequest())
+
+	if !errors.Is(err, song.ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestUpdate_OtherDatabaseErrorIsWrapped(t *testing.T) {
+	svc, querier := newService(t)
+	dbErr := errors.New("connection lost")
+	querier.EXPECT().GetSongByID(gomock.Any(), int64(7)).Return(db.Song{ID: 7, Slug: "izayoi", Status: "draft"}, nil)
+	querier.EXPECT().UpdateSong(gomock.Any(), gomock.Any()).Return(db.Song{}, dbErr)
+
+	_, err := svc.Update(context.Background(), 7, validRequest())
+
+	if !errors.Is(err, dbErr) || errors.Is(err, song.ErrSlugTaken) || errors.Is(err, song.ErrNotFound) {
+		t.Errorf("err = %v, want it to wrap %v only", err, dbErr)
+	}
+}
