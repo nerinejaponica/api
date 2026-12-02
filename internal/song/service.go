@@ -16,8 +16,9 @@ import (
 )
 
 var (
-	ErrSlugTaken = errors.New(constant.MsgSlugTaken)
-	ErrNotFound  = errors.New(constant.MsgSongNotFound)
+	ErrSlugTaken  = errors.New(constant.MsgSlugTaken)
+	ErrSlugLocked = errors.New(constant.MsgSlugLocked)
+	ErrNotFound   = errors.New(constant.MsgSongNotFound)
 )
 
 type Service struct {
@@ -109,18 +110,10 @@ func (s *Service) Create(ctx context.Context, req SaveRequest) (DetailResponse, 
 		publishedAt = &now
 	}
 
-	// ENCODE JSON COLUMNS, DEFAULTS COME FROM GO AND NEVER FROM THE DATABASE
-	mediaLinks := []byte(emptyMediaLinks)
-	if len(req.MediaLinks) > 0 {
-		mediaLinks = req.MediaLinks
-	}
-	lyricsJSON, err := json.Marshal(req.LyricsDocument())
+	// ENCODE JSON COLUMNS
+	columns, err := encodeColumns(req)
 	if err != nil {
-		return DetailResponse{}, fmt.Errorf("encode lyrics: %w", err)
-	}
-	footnotesJSON, err := json.Marshal(req.FootnoteList())
-	if err != nil {
-		return DetailResponse{}, fmt.Errorf("encode footnotes: %w", err)
+		return DetailResponse{}, err
 	}
 
 	// INSERT SONG INTO DATABASE
@@ -135,9 +128,9 @@ func (s *Service) Create(ctx context.Context, req SaveRequest) (DetailResponse, 
 		Description: pgText(req.Description),
 		Lyricist:    pgText(req.Lyricist),
 		Composer:    pgText(req.Composer),
-		MediaLinks:  mediaLinks,
-		Lyrics:      lyricsJSON,
-		Footnotes:   footnotesJSON,
+		MediaLinks:  columns.mediaLinks,
+		Lyrics:      columns.lyrics,
+		Footnotes:   columns.footnotes,
 		Status:      req.Status,
 		PublishedAt: publishedAt,
 	})
@@ -149,6 +142,89 @@ func (s *Service) Create(ctx context.Context, req SaveRequest) (DetailResponse, 
 		return DetailResponse{}, fmt.Errorf("create song: %w", err)
 	}
 	return toDetail(row), nil
+}
+
+// Update REPLACES THE METADATA OF A SONG, LYRICS AND FOOTNOTES OF REQUEST ARE IGNORED AND STAY AS THEY ARE IN THE DATABASE
+func (s *Service) Update(ctx context.Context, id int64, req SaveRequest) (DetailResponse, error) {
+	// GET CURRENT SONG, IT DECIDES THE SLUG LOCK AND THE PUBLISHED TIME
+	current, err := s.q.GetSongByID(ctx, id)
+	// TREAT NO ROWS AS NOT FOUND
+	if errors.Is(err, pgx.ErrNoRows) {
+		return DetailResponse{}, ErrNotFound
+	}
+	if err != nil {
+		return DetailResponse{}, fmt.Errorf("get song for update: %w", err)
+	}
+
+	// LOCK THE SLUG ONCE THE SONG HAS BEEN PUBLISHED, BECAUSE PUBLIC LINKS USE IT
+	if current.PublishedAt != nil && req.Slug != current.Slug {
+		return DetailResponse{}, ErrSlugLocked
+	}
+
+	// SET PUBLISHED TIME ONLY ON FIRST PUBLISH, UNPUBLISH AND RE-PUBLISH KEEP THE FIRST TIME
+	publishedAt := current.PublishedAt
+	if publishedAt == nil && req.Status == StatusPublished {
+		now := time.Now().UTC()
+		publishedAt = &now
+	}
+
+	// REPLACE METADATA COLUMNS, OPTIONAL COLUMNS NOT SENT BECOME NULL
+	row, err := s.q.UpdateSong(ctx, db.UpdateSongParams{
+		ID:          id,
+		Slug:        req.Slug,
+		TitleJa:     req.TitleJA,
+		TitleRomaji: pgText(req.TitleRomaji),
+		TitleID:     pgText(req.TitleID),
+		CoverUrl:    pgText(req.CoverURL),
+		Year:        pgInt2(req.Year),
+		Album:       pgText(req.Album),
+		Description: pgText(req.Description),
+		Lyricist:    pgText(req.Lyricist),
+		Composer:    pgText(req.Composer),
+		MediaLinks:  mediaLinksJSON(req),
+		Status:      req.Status,
+		PublishedAt: publishedAt,
+	})
+	// TREAT NO ROWS AS NOT FOUND, THE SONG CAN BE DELETED BETWEEN THE GET AND THE UPDATE
+	if errors.Is(err, pgx.ErrNoRows) {
+		return DetailResponse{}, ErrNotFound
+	}
+	// TREAT UNIQUE VIOLATION AS SLUG TAKEN
+	if isUniqueViolation(err) {
+		return DetailResponse{}, ErrSlugTaken
+	}
+	if err != nil {
+		return DetailResponse{}, fmt.Errorf("update song: %w", err)
+	}
+	return toDetail(row), nil
+}
+
+// jsonColumns ARE THE THREE JSONB COLUMNS OF A SONG, ALREADY ENCODED
+type jsonColumns struct {
+	mediaLinks []byte
+	lyrics     []byte
+	footnotes  []byte
+}
+
+// encodeColumns ENCODES JSON COLUMNS, DEFAULTS COME FROM GO AND NEVER FROM THE DATABASE
+func encodeColumns(req SaveRequest) (jsonColumns, error) {
+	lyricsJSON, err := json.Marshal(req.LyricsDocument())
+	if err != nil {
+		return jsonColumns{}, fmt.Errorf("encode lyrics: %w", err)
+	}
+	footnotesJSON, err := json.Marshal(req.FootnoteList())
+	if err != nil {
+		return jsonColumns{}, fmt.Errorf("encode footnotes: %w", err)
+	}
+	return jsonColumns{mediaLinks: mediaLinksJSON(req), lyrics: lyricsJSON, footnotes: footnotesJSON}, nil
+}
+
+// mediaLinksJSON RETURNS THE SENT MEDIA LINKS, OR AN EMPTY OBJECT WHEN NOT SENT
+func mediaLinksJSON(req SaveRequest) []byte {
+	if len(req.MediaLinks) > 0 {
+		return req.MediaLinks
+	}
+	return []byte(emptyMediaLinks)
 }
 
 func pgText(s *string) pgtype.Text {
