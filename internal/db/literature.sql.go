@@ -81,6 +81,33 @@ func (q *Queries) DeleteLiterature(ctx context.Context, id int64) (int64, error)
 	return result.RowsAffected(), nil
 }
 
+const getLiteratureByID = `-- name: GetLiteratureByID :one
+SELECT id, slug, title_ja, title_id, original_author, year, aozora_url, cover_url, body, footnotes, status, published_at, updated_at
+FROM literature
+WHERE id = $1
+`
+
+func (q *Queries) GetLiteratureByID(ctx context.Context, id int64) (Literature, error) {
+	row := q.db.QueryRow(ctx, getLiteratureByID, id)
+	var i Literature
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.TitleJa,
+		&i.TitleID,
+		&i.OriginalAuthor,
+		&i.Year,
+		&i.AozoraUrl,
+		&i.CoverUrl,
+		&i.Body,
+		&i.Footnotes,
+		&i.Status,
+		&i.PublishedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getPublishedLiteratureBySlug = `-- name: GetPublishedLiteratureBySlug :one
 SELECT id, slug, title_ja, title_id, original_author, year, aozora_url, cover_url, body, footnotes, status, published_at, updated_at
 FROM literature
@@ -106,6 +133,62 @@ func (q *Queries) GetPublishedLiteratureBySlug(ctx context.Context, slug string)
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const listAdminLiterature = `-- name: ListAdminLiterature :many
+SELECT id, slug, title_ja, title_id, original_author, year, cover_url, status, published_at
+FROM literature
+WHERE $1::bigint IS NULL OR id < $1::bigint
+ORDER BY id DESC
+LIMIT $2
+`
+
+type ListAdminLiteratureParams struct {
+	CursorID pgtype.Int8
+	PageSize int32
+}
+
+type ListAdminLiteratureRow struct {
+	ID             int64
+	Slug           string
+	TitleJa        string
+	TitleID        pgtype.Text
+	OriginalAuthor pgtype.Text
+	Year           pgtype.Int2
+	CoverUrl       pgtype.Text
+	Status         string
+	PublishedAt    *time.Time
+}
+
+// Keyset: urutan id DESC (terbaru dibuat dulu), semua status; ambil page_size (limit+1) baris setelah cursor.
+func (q *Queries) ListAdminLiterature(ctx context.Context, arg ListAdminLiteratureParams) ([]ListAdminLiteratureRow, error) {
+	rows, err := q.db.Query(ctx, listAdminLiterature, arg.CursorID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAdminLiteratureRow
+	for rows.Next() {
+		var i ListAdminLiteratureRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Slug,
+			&i.TitleJa,
+			&i.TitleID,
+			&i.OriginalAuthor,
+			&i.Year,
+			&i.CoverUrl,
+			&i.Status,
+			&i.PublishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listPublishedLiterature = `-- name: ListPublishedLiterature :many

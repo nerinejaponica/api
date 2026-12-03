@@ -15,6 +15,19 @@ SELECT *
 FROM literature
 WHERE slug = sqlc.arg(slug) AND status = 'published';
 
+-- name: ListAdminLiterature :many
+-- Keyset: urutan id DESC (terbaru dibuat dulu), semua status; ambil page_size (limit+1) baris setelah cursor.
+SELECT id, slug, title_ja, title_id, original_author, year, cover_url, status, published_at
+FROM literature
+WHERE sqlc.narg(cursor_id)::bigint IS NULL OR id < sqlc.narg(cursor_id)::bigint
+ORDER BY id DESC
+LIMIT sqlc.arg(page_size);
+
+-- name: GetLiteratureByID :one
+SELECT *
+FROM literature
+WHERE id = sqlc.arg(id);
+
 -- name: CreateLiterature :one
 INSERT INTO literature (slug, title_ja, title_id, original_author, year, aozora_url, cover_url, body, footnotes, status, published_at)
 VALUES (
