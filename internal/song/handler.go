@@ -3,7 +3,6 @@ package song
 import (
 	"errors"
 	"net/http"
-	"strconv"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/nerinejaponica/api/internal/constant"
@@ -89,7 +88,7 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) detailAdmin(w http.ResponseWriter, r *http.Request) {
 	// PARSE ID FROM PATH
-	id, ok := parseID(w, r)
+	id, ok := httpx.ParseID(w, r)
 	if !ok {
 		return
 	}
@@ -141,7 +140,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	// PARSE ID FROM PATH
-	id, ok := parseID(w, r)
+	id, ok := httpx.ParseID(w, r)
 	if !ok {
 		return
 	}
@@ -181,7 +180,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) updateLyrics(w http.ResponseWriter, r *http.Request) {
 	// PARSE ID FROM PATH
-	id, ok := parseID(w, r)
+	id, ok := httpx.ParseID(w, r)
 	if !ok {
 		return
 	}
@@ -216,7 +215,7 @@ func (h *Handler) updateLyrics(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 	// PARSE ID FROM PATH
-	id, ok := parseID(w, r)
+	id, ok := httpx.ParseID(w, r)
 	if !ok {
 		return
 	}
@@ -236,16 +235,6 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 	}
 	// SUCCESS DELETE SONG, NOTHING LEFT TO RETURN
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// parseID READS THE SONG ID FROM THE PATH, A REAL ID IS A POSITIVE WHOLE NUMBER, AND WRITES THE ERROR WHEN IT IS NOT
-func parseID(w http.ResponseWriter, r *http.Request) (int64, bool) {
-	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
-	if err != nil || id < 1 {
-		httpx.Error(w, http.StatusBadRequest, constant.CodeInvalidQuery, constant.MsgQueryInvalid, map[string]string{"id": constant.MsgIDInvalid})
-		return 0, false
-	}
-	return id, true
 }
 
 // decodeSaveRequest DECODES AND NORMALIZES THE BODY OF CREATE AND UPDATE, AND WRITES THE ERROR WHEN THE BODY IS NOT VALID JSON
