@@ -40,6 +40,25 @@ func post(h http.Handler, target, body string) *httptest.ResponseRecorder {
 	return rec
 }
 
+// put SENDS ONE PUT REQUEST WITH A JSON BODY AND RETURNS THE RECORDED RESPONSE
+func put(h http.Handler, target, body string) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, target, strings.NewReader(body)))
+	return rec
+}
+
+// del SENDS ONE DELETE REQUEST AND RETURNS THE RECORDED RESPONSE
+func del(h http.Handler, target string) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, target, nil))
+	return rec
+}
+
+// expectCurrent MAKES THE MOCKED DATABASE RETURN THE LITERATURE THAT IS ABOUT TO BE UPDATED
+func expectCurrent(querier *mock.MockQuerier, current db.Literature) {
+	querier.EXPECT().GetLiteratureByID(gomock.Any(), current.ID).Return(current, nil)
+}
+
 // errorBody IS THE ERROR ENVELOPE OF EVERY FAILED RESPONSE
 type errorBody struct {
 	Error struct {
@@ -412,6 +431,209 @@ func TestHandlerCreate_PublicRouterHasNoPostRoute(t *testing.T) {
 	h, _ := newHandler(t)
 
 	rec := post(h, "/", `{"slug":"a","title_ja":"A"}`)
+
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Errorf("status = %d, want 405", rec.Code)
+	}
+}
+
+const validPut = `{"slug":"ningen-shikkaku","title_ja":"人間失格","status":"draft"}`
+
+func TestHandlerUpdate_ReturnsUpdatedLiterature(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	expectCurrent(querier, db.Literature{ID: 4, Slug: "ningen-shikkaku", Status: "draft"})
+	var sent db.UpdateLiteratureParams
+	expectUpdateEcho(querier, &sent)
+
+	rec := put(h, "/4", `{"slug":"ningen-shikkaku","title_ja":"人間失格","body":"本文","footnotes":[{"id":1,"text":"catatan"}],"status":"draft"}`)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d body = %s, want 200", rec.Code, rec.Body.String())
+	}
+	var body literature.DetailResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if body.ID != 4 || body.Body != "本文" || sent.ID != 4 {
+		t.Errorf("body = %+v sent id = %d, want literature 4 with its body saved", body, sent.ID)
+	}
+}
+
+// assertInvalidPutID CHECKS THAT THE UPDATE ROUTE REJECTS THE ID BEFORE TOUCHING THE DATABASE
+func assertInvalidPutID(t *testing.T, target string) {
+	t.Helper()
+	h, _ := newAdminHandler(t)
+
+	rec := put(h, target, validPut)
+
+	if rec.Code != http.StatusBadRequest || !strings.Contains(string(decodeError(t, rec).Error.Details), `"id"`) {
+		t.Errorf("status = %d body = %s, want 400 with an error for id", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandlerUpdate_NonNumericIDIsBadRequest(t *testing.T) { assertInvalidPutID(t, "/abc") }
+
+func TestHandlerUpdate_ZeroIDIsBadRequest(t *testing.T) { assertInvalidPutID(t, "/0") }
+
+func TestHandlerUpdate_InvalidJSONIsBadRequest(t *testing.T) {
+	h, _ := newAdminHandler(t)
+
+	rec := put(h, "/4", `{not json`)
+
+	if rec.Code != http.StatusBadRequest || decodeError(t, rec).Error.Code != "invalid_json" {
+		t.Errorf("status = %d body = %s, want 400 invalid_json", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandlerUpdate_UnknownFieldIsBadRequest(t *testing.T) {
+	h, _ := newAdminHandler(t)
+
+	rec := put(h, "/4", `{"slug":"a","title_ja":"A","status":"draft","foo":"bar"}`)
+
+	if rec.Code != http.StatusBadRequest || decodeError(t, rec).Error.Code != "invalid_json" {
+		t.Errorf("status = %d body = %s, want 400 invalid_json", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandlerUpdate_MissingStatusIsUnprocessable(t *testing.T) {
+	h, _ := newAdminHandler(t)
+
+	rec := put(h, "/4", `{"slug":"ningen-shikkaku","title_ja":"人間失格"}`)
+
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want 422 so an update never unpublishes by accident", rec.Code)
+	}
+	if !strings.Contains(string(decodeError(t, rec).Error.Details), `"status"`) {
+		t.Errorf("body = %s, want an error for status", rec.Body.String())
+	}
+}
+
+func TestHandlerUpdate_InvalidFieldsAreUnprocessable(t *testing.T) {
+	h, _ := newAdminHandler(t)
+
+	rec := put(h, "/4", `{"slug":"Bad Slug","title_ja":"","status":"archived"}`)
+
+	if rec.Code != http.StatusUnprocessableEntity || decodeError(t, rec).Error.Code != "validation_failed" {
+		t.Errorf("status = %d body = %s, want 422 validation_failed", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandlerUpdate_UnknownIDIsNotFound(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	querier.EXPECT().GetLiteratureByID(gomock.Any(), int64(999)).Return(db.Literature{}, pgx.ErrNoRows)
+
+	rec := put(h, "/999", validPut)
+
+	if rec.Code != http.StatusNotFound || decodeError(t, rec).Error.Code != "not_found" {
+		t.Errorf("status = %d body = %s, want 404 not_found", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandlerUpdate_LockedSlugIsConflict(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	first := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	expectCurrent(querier, db.Literature{ID: 4, Slug: "old-slug", Status: "published", PublishedAt: &first})
+
+	rec := put(h, "/4", validPut)
+
+	if rec.Code != http.StatusConflict || decodeError(t, rec).Error.Code != "slug_locked" {
+		t.Errorf("status = %d body = %s, want 409 slug_locked", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandlerUpdate_SlugTakenIsConflict(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	expectCurrent(querier, db.Literature{ID: 4, Slug: "old-slug", Status: "draft"})
+	querier.EXPECT().UpdateLiterature(gomock.Any(), gomock.Any()).Return(db.Literature{}, &pgconn.PgError{Code: "23505"})
+
+	rec := put(h, "/4", validPut)
+
+	if rec.Code != http.StatusConflict || decodeError(t, rec).Error.Code != "slug_taken" {
+		t.Errorf("status = %d body = %s, want 409 slug_taken", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandlerUpdate_DatabaseErrorIsInternalError(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	querier.EXPECT().GetLiteratureByID(gomock.Any(), int64(4)).Return(db.Literature{}, errors.New("connection lost"))
+
+	rec := put(h, "/4", validPut)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500", rec.Code)
+	}
+}
+
+func TestHandlerUpdate_PublicRouterHasNoPutRoute(t *testing.T) {
+	h, _ := newHandler(t)
+
+	rec := put(h, "/4", validPut)
+
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Errorf("status = %d, want 405", rec.Code)
+	}
+}
+
+func TestHandlerDelete_ReturnsNoContent(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	querier.EXPECT().DeleteDraftLiterature(gomock.Any(), int64(4)).Return(int64(1), nil)
+
+	rec := del(h, "/4")
+
+	if rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
+		t.Errorf("status = %d body = %q, want 204 without a body", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandlerDelete_InvalidIDIsBadRequest(t *testing.T) {
+	h, _ := newAdminHandler(t)
+
+	rec := del(h, "/abc")
+
+	if rec.Code != http.StatusBadRequest || !strings.Contains(string(decodeError(t, rec).Error.Details), `"id"`) {
+		t.Errorf("status = %d body = %s, want 400 with an error for id", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandlerDelete_UnknownIDIsNotFound(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	querier.EXPECT().DeleteDraftLiterature(gomock.Any(), int64(999)).Return(int64(0), nil)
+	querier.EXPECT().GetLiteratureByID(gomock.Any(), int64(999)).Return(db.Literature{}, pgx.ErrNoRows)
+
+	rec := del(h, "/999")
+
+	if rec.Code != http.StatusNotFound || decodeError(t, rec).Error.Code != "not_found" {
+		t.Errorf("status = %d body = %s, want 404 not_found", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandlerDelete_PublishedIsConflict(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	querier.EXPECT().DeleteDraftLiterature(gomock.Any(), int64(4)).Return(int64(0), nil)
+	querier.EXPECT().GetLiteratureByID(gomock.Any(), int64(4)).Return(db.Literature{ID: 4, Status: "published"}, nil)
+
+	rec := del(h, "/4")
+
+	if rec.Code != http.StatusConflict || decodeError(t, rec).Error.Code != "literature_published" {
+		t.Errorf("status = %d body = %s, want 409 literature_published", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandlerDelete_DatabaseErrorIsInternalError(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	querier.EXPECT().DeleteDraftLiterature(gomock.Any(), int64(4)).Return(int64(0), errors.New("connection lost"))
+
+	rec := del(h, "/4")
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500", rec.Code)
+	}
+}
+
+func TestHandlerDelete_PublicRouterHasNoDeleteRoute(t *testing.T) {
+	h, _ := newHandler(t)
+
+	rec := del(h, "/4")
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("status = %d, want 405", rec.Code)
