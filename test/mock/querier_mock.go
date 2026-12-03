@@ -217,6 +217,21 @@ func (mr *MockQuerierMockRecorder) CreateTag(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateTag", reflect.TypeOf((*MockQuerier)(nil).CreateTag), ctx, arg)
 }
 
+// DeleteDraftLiterature mocks base method.
+func (m *MockQuerier) DeleteDraftLiterature(ctx context.Context, id int64) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteDraftLiterature", ctx, id)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteDraftLiterature indicates an expected call of DeleteDraftLiterature.
+func (mr *MockQuerierMockRecorder) DeleteDraftLiterature(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteDraftLiterature", reflect.TypeOf((*MockQuerier)(nil).DeleteDraftLiterature), ctx, id)
+}
+
 // DeleteDraftSong mocks base method.
 func (m *MockQuerier) DeleteDraftSong(ctx context.Context, id int64) (int64, error) {
 	m.ctrl.T.Helper()
@@ -230,21 +245,6 @@ func (m *MockQuerier) DeleteDraftSong(ctx context.Context, id int64) (int64, err
 func (mr *MockQuerierMockRecorder) DeleteDraftSong(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteDraftSong", reflect.TypeOf((*MockQuerier)(nil).DeleteDraftSong), ctx, id)
-}
-
-// DeleteLiterature mocks base method.
-func (m *MockQuerier) DeleteLiterature(ctx context.Context, id int64) (int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeleteLiterature", ctx, id)
-	ret0, _ := ret[0].(int64)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// DeleteLiterature indicates an expected call of DeleteLiterature.
-func (mr *MockQuerierMockRecorder) DeleteLiterature(ctx, id any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteLiterature", reflect.TypeOf((*MockQuerier)(nil).DeleteLiterature), ctx, id)
 }
 
 // DeletePost mocks base method.
@@ -605,6 +605,21 @@ func (m *MockQuerier) ListTags(ctx context.Context) ([]db.Tag, error) {
 func (mr *MockQuerierMockRecorder) ListTags(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTags", reflect.TypeOf((*MockQuerier)(nil).ListTags), ctx)
+}
+
+// UpdateLiterature mocks base method.
+func (m *MockQuerier) UpdateLiterature(ctx context.Context, arg db.UpdateLiteratureParams) (db.Literature, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateLiterature", ctx, arg)
+	ret0, _ := ret[0].(db.Literature)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpdateLiterature indicates an expected call of UpdateLiterature.
+func (mr *MockQuerierMockRecorder) UpdateLiterature(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateLiterature", reflect.TypeOf((*MockQuerier)(nil).UpdateLiterature), ctx, arg)
 }
 
 // UpdateSong mocks base method.

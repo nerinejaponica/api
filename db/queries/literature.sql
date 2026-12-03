@@ -36,5 +36,24 @@ VALUES (
 )
 RETURNING *;
 
--- name: DeleteLiterature :execrows
-DELETE FROM literature WHERE id = sqlc.arg(id);
+-- name: UpdateLiterature :one
+UPDATE literature
+SET slug = sqlc.arg(slug),
+    title_ja = sqlc.arg(title_ja),
+    title_id = sqlc.narg(title_id),
+    original_author = sqlc.narg(original_author),
+    year = sqlc.narg(year),
+    aozora_url = sqlc.narg(aozora_url),
+    cover_url = sqlc.narg(cover_url),
+    body = sqlc.arg(body),
+    footnotes = sqlc.arg(footnotes),
+    status = sqlc.arg(status),
+    published_at = sqlc.narg(published_at),
+    updated_at = now()
+WHERE id = sqlc.arg(id)
+RETURNING *;
+
+-- name: DeleteDraftLiterature :execrows
+-- Sastra published tidak ikut terhapus; hanya draft (atau yang sudah dikembalikan ke draft) yang bisa dihapus.
+DELETE FROM literature
+WHERE id = sqlc.arg(id) AND status <> 'published';
