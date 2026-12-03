@@ -15,6 +15,13 @@ const (
 	MsgSongPublished    = "lagu masih published"
 
 	MsgLiteratureNotFound = "Sastra tidak ditemukan."
+	MsgLiteratureInvalid  = "Data sastra tidak valid."
+
+	MsgSlugTakenLiteratureClient = "Slug sudah dipakai sastra lain."
+
+	MsgFootnoteIDInvalid    = "id catatan kaki harus bilangan bulat positif"
+	MsgFootnoteIDDuplicate  = "id catatan kaki sudah dipakai catatan lain"
+	MsgFootnoteTextRequired = "teks catatan kaki wajib diisi"
 
 	MsgSongPublishedClient = "Lagu masih published. Ubah ke draft dulu sebelum menghapus."
 

@@ -60,3 +60,25 @@ func CheckLen(errs map[string]string, field string, value *string, max int) {
 		errs[field] = MsgMaxLen(max)
 	}
 }
+
+// Slug ADDS AN ERROR FOR THE slug FIELD WHEN THE SLUG BREAKS A RULE
+func Slug(errs map[string]string, slug string) {
+	if msg := SlugError(slug); msg != "" {
+		errs["slug"] = msg
+	}
+}
+
+// RequiredText ADDS AN ERROR WHEN THE TEXT IS EMPTY OR LONGER THAN max CHARACTERS
+func RequiredText(errs map[string]string, field, value string, max int) {
+	if value == "" {
+		errs[field] = constant.MsgFieldRequired
+	}
+	CheckLen(errs, field, &value, max)
+}
+
+// Status ADDS AN ERROR FOR THE status FIELD WHEN IT IS NOT draft OR published
+func Status(errs map[string]string, status string) {
+	if status != constant.StatusDraft && status != constant.StatusPublished {
+		errs["status"] = constant.MsgInvalidStatus
+	}
+}

@@ -292,6 +292,21 @@ func (mr *MockQuerierMockRecorder) GetArtistBySlug(ctx, slug any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetArtistBySlug", reflect.TypeOf((*MockQuerier)(nil).GetArtistBySlug), ctx, slug)
 }
 
+// GetLiteratureByID mocks base method.
+func (m *MockQuerier) GetLiteratureByID(ctx context.Context, id int64) (db.Literature, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetLiteratureByID", ctx, id)
+	ret0, _ := ret[0].(db.Literature)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetLiteratureByID indicates an expected call of GetLiteratureByID.
+func (mr *MockQuerierMockRecorder) GetLiteratureByID(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetLiteratureByID", reflect.TypeOf((*MockQuerier)(nil).GetLiteratureByID), ctx, id)
+}
+
 // GetPostBySlug mocks base method.
 func (m *MockQuerier) GetPostBySlug(ctx context.Context, slug string) (db.Post, error) {
 	m.ctrl.T.Helper()
@@ -380,6 +395,21 @@ func (m *MockQuerier) GetTagBySlug(ctx context.Context, slug string) (db.Tag, er
 func (mr *MockQuerierMockRecorder) GetTagBySlug(ctx, slug any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTagBySlug", reflect.TypeOf((*MockQuerier)(nil).GetTagBySlug), ctx, slug)
+}
+
+// ListAdminLiterature mocks base method.
+func (m *MockQuerier) ListAdminLiterature(ctx context.Context, arg db.ListAdminLiteratureParams) ([]db.ListAdminLiteratureRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAdminLiterature", ctx, arg)
+	ret0, _ := ret[0].([]db.ListAdminLiteratureRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListAdminLiterature indicates an expected call of ListAdminLiterature.
+func (mr *MockQuerierMockRecorder) ListAdminLiterature(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAdminLiterature", reflect.TypeOf((*MockQuerier)(nil).ListAdminLiterature), ctx, arg)
 }
 
 // ListAdminSongs mocks base method.
