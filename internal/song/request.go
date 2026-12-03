@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/nerinejaponica/api/internal/constant"
 	"github.com/nerinejaponica/api/internal/validate"
@@ -36,7 +35,7 @@ func (req *SaveRequest) Normalize() {
 		&req.TitleRomaji, &req.TitleID, &req.CoverURL, &req.Album,
 		&req.Description, &req.Lyricist, &req.Composer,
 	} {
-		*field = trimmedOrNil(*field)
+		*field = validate.TrimmedOrNil(*field)
 	}
 	// TREAT JSON null AS NOT SENT
 	if bytes.Equal(bytes.TrimSpace(req.MediaLinks), []byte("null")) {
@@ -55,19 +54,19 @@ func (req SaveRequest) Validate() map[string]string {
 	if req.TitleJA == "" {
 		errs["title_ja"] = constant.MsgFieldRequired
 	}
-	checkLen(errs, "title_ja", &req.TitleJA, titleMaxLen)
+	validate.CheckLen(errs, "title_ja", &req.TitleJA, titleMaxLen)
 	// VALIDATE STATUS
 	if req.Status != StatusDraft && req.Status != StatusPublished {
 		errs["status"] = constant.MsgInvalidStatus
 	}
 	// VALIDATE OPTIONAL TEXT LENGTH
-	checkLen(errs, "title_romaji", req.TitleRomaji, titleMaxLen)
-	checkLen(errs, "title_id", req.TitleID, titleMaxLen)
-	checkLen(errs, "album", req.Album, nameMaxLen)
-	checkLen(errs, "lyricist", req.Lyricist, nameMaxLen)
-	checkLen(errs, "composer", req.Composer, nameMaxLen)
-	checkLen(errs, "cover_url", req.CoverURL, coverURLMaxLen)
-	checkLen(errs, "description", req.Description, descriptionMaxLen)
+	validate.CheckLen(errs, "title_romaji", req.TitleRomaji, titleMaxLen)
+	validate.CheckLen(errs, "title_id", req.TitleID, titleMaxLen)
+	validate.CheckLen(errs, "album", req.Album, nameMaxLen)
+	validate.CheckLen(errs, "lyricist", req.Lyricist, nameMaxLen)
+	validate.CheckLen(errs, "composer", req.Composer, nameMaxLen)
+	validate.CheckLen(errs, "cover_url", req.CoverURL, coverURLMaxLen)
+	validate.CheckLen(errs, "description", req.Description, descriptionMaxLen)
 	// VALIDATE YEAR
 	if req.Year != nil && (*req.Year < yearMin || *req.Year > yearMax) {
 		errs["year"] = validate.MsgYearRange(yearMin, yearMax)
@@ -77,28 +76,6 @@ func (req SaveRequest) Validate() map[string]string {
 		errs["media_links"] = constant.MsgMustBeJSONObject
 	}
 	return errs
-}
-
-func trimmedOrNil(s *string) *string {
-	if s == nil {
-		return nil
-	}
-	trimmed := strings.TrimSpace(*s)
-	// EMPTY AFTER TRIM MEANS NOT SENT
-	if trimmed == "" {
-		return nil
-	}
-	return &trimmed
-}
-
-func checkLen(errs map[string]string, field string, value *string, max int) {
-	if value == nil || utf8.RuneCountInString(*value) <= max {
-		return
-	}
-	// KEEP THE FIRST ERROR OF A FIELD
-	if _, taken := errs[field]; !taken {
-		errs[field] = validate.MsgMaxLen(max)
-	}
 }
 
 func isJSONObject(raw json.RawMessage) bool {

@@ -3,6 +3,8 @@ package validate
 import (
 	"fmt"
 	"regexp"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/nerinejaponica/api/internal/constant"
 )
@@ -33,4 +35,28 @@ func SlugError(slug string) string {
 	}
 	// EMPTY STRING MEANS SLUG IS VALID
 	return ""
+}
+
+// TrimmedOrNil TRIMS AN OPTIONAL TEXT, NIL OR EMPTY AFTER TRIM MEANS NOT SENT
+func TrimmedOrNil(s *string) *string {
+	if s == nil {
+		return nil
+	}
+	trimmed := strings.TrimSpace(*s)
+	// EMPTY AFTER TRIM MEANS NOT SENT
+	if trimmed == "" {
+		return nil
+	}
+	return &trimmed
+}
+
+// CheckLen ADDS AN ERROR FOR THE FIELD WHEN THE TEXT IS LONGER THAN max CHARACTERS, IT NEVER REPLACES AN EARLIER ERROR OF THE SAME FIELD
+func CheckLen(errs map[string]string, field string, value *string, max int) {
+	if value == nil || utf8.RuneCountInString(*value) <= max {
+		return
+	}
+	// KEEP THE FIRST ERROR OF A FIELD
+	if _, taken := errs[field]; !taken {
+		errs[field] = MsgMaxLen(max)
+	}
 }
