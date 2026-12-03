@@ -29,6 +29,8 @@ func (h *Handler) AdminRoutes() chi.Router {
 	r.Get("/", h.listAdmin)
 	r.Get("/{id}", h.detailAdmin)
 	r.Post("/", h.create)
+	r.Put("/{id}", h.update)
+	r.Delete("/{id}", h.delete)
 	return r
 }
 
@@ -135,7 +137,71 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusCreated, item)
 }
 
-// decodeSaveRequest DECODES AND NORMALIZES THE BODY OF CREATE, AND WRITES THE ERROR WHEN THE BODY IS NOT VALID JSON
+func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
+	// PARSE ID FROM PATH
+	id, ok := httpx.ParseID(w, r)
+	if !ok {
+		return
+	}
+
+	// DECODE AND NORMALIZE REQUEST BODY, STATUS MUST BE SENT SO AN UPDATE NEVER UNPUBLISHES BY ACCIDENT
+	req, ok := decodeSaveRequest(w, r)
+	if !ok {
+		return
+	}
+
+	// VALIDATE REQUEST
+	errs := req.Validate()
+	if len(errs) > 0 {
+		httpx.Error(w, http.StatusUnprocessableEntity, constant.CodeValidationFailed, constant.MsgLiteratureInvalid, errs)
+		return
+	}
+
+	// UPDATE LITERATURE
+	item, err := h.svc.Update(r.Context(), id, req)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		httpx.Error(w, http.StatusNotFound, constant.CodeNotFound, constant.MsgLiteratureNotFound, nil)
+		return
+	case errors.Is(err, ErrSlugLocked):
+		httpx.Error(w, http.StatusConflict, constant.CodeSlugLocked, constant.MsgSlugLockedLiteratureClient, map[string]string{"slug": req.Slug})
+		return
+	case errors.Is(err, ErrSlugTaken):
+		httpx.Error(w, http.StatusConflict, constant.CodeSlugTaken, constant.MsgSlugTakenLiteratureClient, map[string]string{"slug": req.Slug})
+		return
+	case err != nil:
+		httpx.InternalError(w, r, err)
+		return
+	}
+	// SUCCESS UPDATE LITERATURE
+	httpx.JSON(w, http.StatusOK, item)
+}
+
+func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
+	// PARSE ID FROM PATH
+	id, ok := httpx.ParseID(w, r)
+	if !ok {
+		return
+	}
+
+	// DELETE LITERATURE, A PUBLISHED ONE MUST BE UNPUBLISHED FIRST BECAUSE PUBLIC LINKS USE ITS SLUG
+	err := h.svc.Delete(r.Context(), id)
+	switch {
+	case errors.Is(err, ErrPublished):
+		httpx.Error(w, http.StatusConflict, constant.CodeLiteraturePublished, constant.MsgLiteraturePublishedClient, nil)
+		return
+	case err != nil && !errors.Is(err, ErrNotFound):
+		httpx.InternalError(w, r, err)
+		return
+	case err != nil:
+		httpx.Error(w, http.StatusNotFound, constant.CodeNotFound, constant.MsgLiteratureNotFound, nil)
+		return
+	}
+	// SUCCESS DELETE LITERATURE, NOTHING LEFT TO RETURN
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// decodeSaveRequest DECODES AND NORMALIZES THE BODY OF CREATE AND UPDATE, AND WRITES THE ERROR WHEN THE BODY IS NOT VALID JSON
 func decodeSaveRequest(w http.ResponseWriter, r *http.Request) (SaveRequest, bool) {
 	var req SaveRequest
 	if err := httpx.DecodeJSON(w, r, &req); err != nil {
