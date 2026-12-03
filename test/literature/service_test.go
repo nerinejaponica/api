@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"go.uber.org/mock/gomock"
 
@@ -201,5 +202,250 @@ func TestGetPublishedBySlug_DatabaseErrorIsWrapped(t *testing.T) {
 
 	if !errors.Is(err, dbErr) || errors.Is(err, literature.ErrNotFound) {
 		t.Errorf("err = %v, want a wrapped database error, not ErrNotFound", err)
+	}
+}
+
+func TestListAdmin_MapsDraftAndPublishedRows(t *testing.T) {
+	svc, querier := newService(t)
+	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	querier.EXPECT().ListAdminLiterature(gomock.Any(), gomock.Any()).Return([]db.ListAdminLiteratureRow{
+		{ID: 2, Slug: "draft", TitleJa: "下書き", Status: "draft"},
+		{ID: 1, Slug: "live", TitleJa: "公開", Status: "published", PublishedAt: &at},
+	}, nil)
+
+	got, err := svc.ListAdmin(context.Background(), httpx.Page{Limit: 20})
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if len(got.Data) != 2 || got.Data[0].Status != "draft" || got.Data[0].PublishedAt != nil || got.Data[1].Status != "published" {
+		t.Errorf("data = %+v, want a draft then a published item", got.Data)
+	}
+}
+
+func TestListAdmin_FirstPageSendsNoCursorAndFetchesOneExtraRow(t *testing.T) {
+	svc, querier := newService(t)
+	var sent db.ListAdminLiteratureParams
+	querier.EXPECT().ListAdminLiterature(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, p db.ListAdminLiteratureParams) ([]db.ListAdminLiteratureRow, error) {
+			sent = p
+			return nil, nil
+		})
+
+	_, _ = svc.ListAdmin(context.Background(), httpx.Page{Limit: 5})
+
+	if sent.PageSize != 6 || sent.CursorID.Valid {
+		t.Errorf("params = %+v, want page size 6 and no cursor", sent)
+	}
+}
+
+func TestListAdmin_PassesCursorIDToQuery(t *testing.T) {
+	svc, querier := newService(t)
+	var sent db.ListAdminLiteratureParams
+	querier.EXPECT().ListAdminLiterature(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, p db.ListAdminLiteratureParams) ([]db.ListAdminLiteratureRow, error) {
+			sent = p
+			return nil, nil
+		})
+
+	_, _ = svc.ListAdmin(context.Background(), httpx.Page{Limit: 5, Cursor: &httpx.Cursor{ID: 7}})
+
+	if !sent.CursorID.Valid || sent.CursorID.Int64 != 7 {
+		t.Errorf("cursor id = %+v, want 7", sent.CursorID)
+	}
+}
+
+func TestListAdmin_ExtraRowIsCutAndCursorHasIDOnly(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().ListAdminLiterature(gomock.Any(), gomock.Any()).Return([]db.ListAdminLiteratureRow{
+		{ID: 3}, {ID: 2}, {ID: 1},
+	}, nil)
+
+	got, err := svc.ListAdmin(context.Background(), httpx.Page{Limit: 2})
+
+	if err != nil || len(got.Data) != 2 || got.NextCursor == nil {
+		t.Fatalf("got %+v, err %v, want 2 items and a cursor", got, err)
+	}
+	cursor, err := httpx.DecodeCursor(*got.NextCursor)
+	if err != nil || cursor.ID != 2 || cursor.PublishedAt != nil {
+		t.Errorf("cursor = %+v, err %v, want id 2 without published_at", cursor, err)
+	}
+}
+
+func TestListAdmin_NoRowsReturnsEmptyListNotNil(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().ListAdminLiterature(gomock.Any(), gomock.Any()).Return(nil, nil)
+
+	got, err := svc.ListAdmin(context.Background(), httpx.Page{Limit: 20})
+
+	if err != nil || got.Data == nil || len(got.Data) != 0 {
+		t.Errorf("got %#v, err %v, want empty non-nil list", got.Data, err)
+	}
+}
+
+func TestListAdmin_DatabaseErrorIsWrapped(t *testing.T) {
+	svc, querier := newService(t)
+	dbErr := errors.New("connection lost")
+	querier.EXPECT().ListAdminLiterature(gomock.Any(), gomock.Any()).Return(nil, dbErr)
+
+	_, err := svc.ListAdmin(context.Background(), httpx.Page{Limit: 20})
+
+	if !errors.Is(err, dbErr) {
+		t.Errorf("err = %v, want it to wrap %v", err, dbErr)
+	}
+}
+
+func TestGetByID_ReturnsDraftToo(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().GetLiteratureByID(gomock.Any(), int64(4)).Return(db.Literature{
+		ID: 4, Slug: "draft", TitleJa: "下書き", Status: "draft", Body: "本文", Footnotes: json.RawMessage(`[]`),
+	}, nil)
+
+	got, err := svc.GetByID(context.Background(), 4)
+
+	if err != nil || got.ID != 4 || got.Status != "draft" || got.Body != "本文" {
+		t.Errorf("got %+v, err %v, want the draft literature", got, err)
+	}
+}
+
+func TestGetByID_NoRowsIsNotFound(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().GetLiteratureByID(gomock.Any(), int64(9)).Return(db.Literature{}, pgx.ErrNoRows)
+
+	_, err := svc.GetByID(context.Background(), 9)
+
+	if !errors.Is(err, literature.ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestGetByID_DatabaseErrorIsWrapped(t *testing.T) {
+	svc, querier := newService(t)
+	dbErr := errors.New("connection lost")
+	querier.EXPECT().GetLiteratureByID(gomock.Any(), int64(4)).Return(db.Literature{}, dbErr)
+
+	_, err := svc.GetByID(context.Background(), 4)
+
+	if !errors.Is(err, dbErr) || errors.Is(err, literature.ErrNotFound) {
+		t.Errorf("err = %v, want a wrapped database error, not ErrNotFound", err)
+	}
+}
+
+// expectCreateEcho MAKES THE MOCKED DATABASE REPORT THE PARAMS IT RECEIVES AND RETURN A ROW
+func expectCreateEcho(querier *mock.MockQuerier, sent *db.CreateLiteratureParams) {
+	querier.EXPECT().CreateLiterature(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, p db.CreateLiteratureParams) (db.Literature, error) {
+			*sent = p
+			return db.Literature{ID: 1, Slug: p.Slug, TitleJa: p.TitleJa, Body: p.Body, Footnotes: p.Footnotes, Status: p.Status, PublishedAt: p.PublishedAt}, nil
+		})
+}
+
+func TestCreate_DraftHasNoPublishedAt(t *testing.T) {
+	svc, querier := newService(t)
+	var sent db.CreateLiteratureParams
+	expectCreateEcho(querier, &sent)
+
+	got, err := svc.Create(context.Background(), validRequest())
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if sent.PublishedAt != nil || got.PublishedAt != nil {
+		t.Errorf("published_at = %v/%v, want nil for a draft", sent.PublishedAt, got.PublishedAt)
+	}
+}
+
+func TestCreate_PublishedSetsPublishedAtToNow(t *testing.T) {
+	svc, querier := newService(t)
+	var sent db.CreateLiteratureParams
+	expectCreateEcho(querier, &sent)
+	req := validRequest()
+	req.Status = "published"
+	before := time.Now().UTC()
+
+	_, err := svc.Create(context.Background(), req)
+
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if sent.PublishedAt == nil || sent.PublishedAt.Before(before) || sent.PublishedAt.After(time.Now().UTC()) {
+		t.Errorf("published_at = %v, want about now", sent.PublishedAt)
+	}
+}
+
+func TestCreate_UnsentOptionalColumnsAreNull(t *testing.T) {
+	svc, querier := newService(t)
+	var sent db.CreateLiteratureParams
+	expectCreateEcho(querier, &sent)
+
+	_, _ = svc.Create(context.Background(), validRequest())
+
+	if sent.TitleID.Valid || sent.OriginalAuthor.Valid || sent.Year.Valid || sent.AozoraUrl.Valid || sent.CoverUrl.Valid {
+		t.Errorf("params = %+v, want NULL for every optional column", sent)
+	}
+}
+
+func TestCreate_SentColumnsArePassedToQuery(t *testing.T) {
+	svc, querier := newService(t)
+	var sent db.CreateLiteratureParams
+	expectCreateEcho(querier, &sent)
+	req := validRequest()
+	req.OriginalAuthor = strPtr("太宰治")
+	req.Year = int16Ptr(1948)
+	req.Body = "本文"
+
+	_, _ = svc.Create(context.Background(), req)
+
+	if !sent.OriginalAuthor.Valid || sent.OriginalAuthor.String != "太宰治" || !sent.Year.Valid || sent.Year.Int16 != 1948 || sent.Body != "本文" {
+		t.Errorf("params = %+v, want author, year and body passed through", sent)
+	}
+}
+
+func TestCreate_FootnotesAreStoredAsJSONList(t *testing.T) {
+	svc, querier := newService(t)
+	var sent db.CreateLiteratureParams
+	expectCreateEcho(querier, &sent)
+	req := validRequest()
+	req.Footnotes = []literature.Footnote{{ID: 1, Text: "catatan"}}
+
+	_, _ = svc.Create(context.Background(), req)
+
+	if string(sent.Footnotes) != `[{"id":1,"text":"catatan"}]` {
+		t.Errorf("footnotes = %s, want the JSON list", sent.Footnotes)
+	}
+}
+
+func TestCreate_NoFootnotesAreStoredAsEmptyList(t *testing.T) {
+	svc, querier := newService(t)
+	var sent db.CreateLiteratureParams
+	expectCreateEcho(querier, &sent)
+
+	_, _ = svc.Create(context.Background(), validRequest())
+
+	if string(sent.Footnotes) != `[]` {
+		t.Errorf("footnotes = %s, want []", sent.Footnotes)
+	}
+}
+
+func TestCreate_UniqueViolationIsSlugTaken(t *testing.T) {
+	svc, querier := newService(t)
+	querier.EXPECT().CreateLiterature(gomock.Any(), gomock.Any()).Return(db.Literature{}, &pgconn.PgError{Code: "23505"})
+
+	_, err := svc.Create(context.Background(), validRequest())
+
+	if !errors.Is(err, literature.ErrSlugTaken) {
+		t.Errorf("err = %v, want ErrSlugTaken", err)
+	}
+}
+
+func TestCreate_OtherDatabaseErrorIsWrapped(t *testing.T) {
+	svc, querier := newService(t)
+	dbErr := errors.New("connection lost")
+	querier.EXPECT().CreateLiterature(gomock.Any(), gomock.Any()).Return(db.Literature{}, dbErr)
+
+	_, err := svc.Create(context.Background(), validRequest())
+
+	if !errors.Is(err, dbErr) || errors.Is(err, literature.ErrSlugTaken) {
+		t.Errorf("err = %v, want a wrapped database error, not ErrSlugTaken", err)
 	}
 }
