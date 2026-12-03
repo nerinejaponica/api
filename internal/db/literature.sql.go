@@ -69,12 +69,14 @@ func (q *Queries) CreateLiterature(ctx context.Context, arg CreateLiteraturePara
 	return i, err
 }
 
-const deleteLiterature = `-- name: DeleteLiterature :execrows
-DELETE FROM literature WHERE id = $1
+const deleteDraftLiterature = `-- name: DeleteDraftLiterature :execrows
+DELETE FROM literature
+WHERE id = $1 AND status <> 'published'
 `
 
-func (q *Queries) DeleteLiterature(ctx context.Context, id int64) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteLiterature, id)
+// Sastra published tidak ikut terhapus; hanya draft (atau yang sudah dikembalikan ke draft) yang bisa dihapus.
+func (q *Queries) DeleteDraftLiterature(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDraftLiterature, id)
 	if err != nil {
 		return 0, err
 	}
@@ -250,4 +252,71 @@ func (q *Queries) ListPublishedLiterature(ctx context.Context, arg ListPublished
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateLiterature = `-- name: UpdateLiterature :one
+UPDATE literature
+SET slug = $1,
+    title_ja = $2,
+    title_id = $3,
+    original_author = $4,
+    year = $5,
+    aozora_url = $6,
+    cover_url = $7,
+    body = $8,
+    footnotes = $9,
+    status = $10,
+    published_at = $11,
+    updated_at = now()
+WHERE id = $12
+RETURNING id, slug, title_ja, title_id, original_author, year, aozora_url, cover_url, body, footnotes, status, published_at, updated_at
+`
+
+type UpdateLiteratureParams struct {
+	Slug           string
+	TitleJa        string
+	TitleID        pgtype.Text
+	OriginalAuthor pgtype.Text
+	Year           pgtype.Int2
+	AozoraUrl      pgtype.Text
+	CoverUrl       pgtype.Text
+	Body           string
+	Footnotes      json.RawMessage
+	Status         string
+	PublishedAt    *time.Time
+	ID             int64
+}
+
+func (q *Queries) UpdateLiterature(ctx context.Context, arg UpdateLiteratureParams) (Literature, error) {
+	row := q.db.QueryRow(ctx, updateLiterature,
+		arg.Slug,
+		arg.TitleJa,
+		arg.TitleID,
+		arg.OriginalAuthor,
+		arg.Year,
+		arg.AozoraUrl,
+		arg.CoverUrl,
+		arg.Body,
+		arg.Footnotes,
+		arg.Status,
+		arg.PublishedAt,
+		arg.ID,
+	)
+	var i Literature
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.TitleJa,
+		&i.TitleID,
+		&i.OriginalAuthor,
+		&i.Year,
+		&i.AozoraUrl,
+		&i.CoverUrl,
+		&i.Body,
+		&i.Footnotes,
+		&i.Status,
+		&i.PublishedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

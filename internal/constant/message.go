@@ -19,6 +19,11 @@ const (
 
 	MsgSlugTakenLiteratureClient = "Slug sudah dipakai sastra lain."
 
+	MsgLiteratureSlugLocked       = "slug terkunci setelah sastra pernah dipublikasikan"
+	MsgLiteraturePublished        = "sastra masih published"
+	MsgSlugLockedLiteratureClient = "Slug tidak bisa diubah karena sastra pernah dipublikasikan."
+	MsgLiteraturePublishedClient  = "Sastra masih published. Ubah ke draft dulu sebelum menghapus."
+
 	MsgFootnoteIDInvalid    = "id catatan kaki harus bilangan bulat positif"
 	MsgFootnoteIDDuplicate  = "id catatan kaki sudah dipakai catatan lain"
 	MsgFootnoteTextRequired = "teks catatan kaki wajib diisi"

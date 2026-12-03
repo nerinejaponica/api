@@ -24,9 +24,10 @@ type Querier interface {
 	CreateSong(ctx context.Context, arg CreateSongParams) (Song, error)
 	CreateSource(ctx context.Context, arg CreateSourceParams) (Source, error)
 	CreateTag(ctx context.Context, arg CreateTagParams) (Tag, error)
+	// Sastra published tidak ikut terhapus; hanya draft (atau yang sudah dikembalikan ke draft) yang bisa dihapus.
+	DeleteDraftLiterature(ctx context.Context, id int64) (int64, error)
 	// Lagu published tidak ikut terhapus; baris relasi (artis, sumber, tag) ikut terhapus lewat ON DELETE CASCADE.
 	DeleteDraftSong(ctx context.Context, id int64) (int64, error)
-	DeleteLiterature(ctx context.Context, id int64) (int64, error)
 	DeletePost(ctx context.Context, id int64) (int64, error)
 	GetAdminByEmail(ctx context.Context, email string) (AdminUser, error)
 	GetArtistBySlug(ctx context.Context, slug string) (Artist, error)
@@ -55,6 +56,7 @@ type Querier interface {
 	ListSongTags(ctx context.Context, songID pgtype.Int8) ([]Tag, error)
 	ListSources(ctx context.Context) ([]Source, error)
 	ListTags(ctx context.Context) ([]Tag, error)
+	UpdateLiterature(ctx context.Context, arg UpdateLiteratureParams) (Literature, error)
 	UpdateSong(ctx context.Context, arg UpdateSongParams) (Song, error)
 	// Hanya lyrics dan footnotes; status, slug, dan published_at tidak disentuh.
 	UpdateSongLyrics(ctx context.Context, arg UpdateSongLyricsParams) (Song, error)

@@ -16,8 +16,10 @@ import (
 )
 
 var (
-	ErrNotFound  = errors.New(constant.MsgLiteratureNotFound)
-	ErrSlugTaken = errors.New(constant.MsgSlugTaken)
+	ErrNotFound   = errors.New(constant.MsgLiteratureNotFound)
+	ErrSlugTaken  = errors.New(constant.MsgSlugTaken)
+	ErrSlugLocked = errors.New(constant.MsgLiteratureSlugLocked)
+	ErrPublished  = errors.New(constant.MsgLiteraturePublished)
 )
 
 type Service struct {
@@ -115,7 +117,103 @@ func (s *Service) Create(ctx context.Context, req SaveRequest) (DetailResponse, 
 	}
 
 	// INSERT LITERATURE INTO DATABASE
+	p := saveParams(req, footnotes, publishedAt)
 	row, err := s.q.CreateLiterature(ctx, db.CreateLiteratureParams{
+		Slug:           p.Slug,
+		TitleJa:        p.TitleJa,
+		TitleID:        p.TitleID,
+		OriginalAuthor: p.OriginalAuthor,
+		Year:           p.Year,
+		AozoraUrl:      p.AozoraUrl,
+		CoverUrl:       p.CoverUrl,
+		Body:           p.Body,
+		Footnotes:      p.Footnotes,
+		Status:         p.Status,
+		PublishedAt:    p.PublishedAt,
+	})
+	// TREAT UNIQUE VIOLATION AS SLUG TAKEN
+	if dbx.IsUniqueViolation(err) {
+		return DetailResponse{}, ErrSlugTaken
+	}
+	if err != nil {
+		return DetailResponse{}, fmt.Errorf("create literature: %w", err)
+	}
+	return toDetail(row), nil
+}
+
+// Update REPLACES EVERY COLUMN OF A LITERATURE, OPTIONAL COLUMNS NOT SENT BECOME NULL
+func (s *Service) Update(ctx context.Context, id int64, req SaveRequest) (DetailResponse, error) {
+	// GET CURRENT LITERATURE, IT DECIDES THE SLUG LOCK AND THE PUBLISHED TIME
+	current, err := s.q.GetLiteratureByID(ctx, id)
+	// TREAT NO ROWS AS NOT FOUND
+	if errors.Is(err, pgx.ErrNoRows) {
+		return DetailResponse{}, ErrNotFound
+	}
+	if err != nil {
+		return DetailResponse{}, fmt.Errorf("get literature for update: %w", err)
+	}
+
+	// LOCK THE SLUG ONCE THE LITERATURE HAS BEEN PUBLISHED, BECAUSE PUBLIC LINKS USE IT
+	if current.PublishedAt != nil && req.Slug != current.Slug {
+		return DetailResponse{}, ErrSlugLocked
+	}
+
+	// SET PUBLISHED TIME ONLY ON FIRST PUBLISH, UNPUBLISH AND RE-PUBLISH KEEP THE FIRST TIME
+	publishedAt := current.PublishedAt
+	if publishedAt == nil && req.Status == StatusPublished {
+		now := time.Now().UTC()
+		publishedAt = &now
+	}
+	// FOOTNOTES ARE STORED AS A JSON LIST
+	footnotes, err := footnotesJSON(req)
+	if err != nil {
+		return DetailResponse{}, fmt.Errorf("encode footnotes: %w", err)
+	}
+
+	// REPLACE COLUMNS
+	params := saveParams(req, footnotes, publishedAt)
+	params.ID = id
+	row, err := s.q.UpdateLiterature(ctx, params)
+	// TREAT NO ROWS AS NOT FOUND, THE LITERATURE CAN BE DELETED BETWEEN THE GET AND THE UPDATE
+	if errors.Is(err, pgx.ErrNoRows) {
+		return DetailResponse{}, ErrNotFound
+	}
+	// TREAT UNIQUE VIOLATION AS SLUG TAKEN
+	if dbx.IsUniqueViolation(err) {
+		return DetailResponse{}, ErrSlugTaken
+	}
+	if err != nil {
+		return DetailResponse{}, fmt.Errorf("update literature: %w", err)
+	}
+	return toDetail(row), nil
+}
+
+// Delete REMOVES A LITERATURE THAT IS NOT PUBLISHED, PUBLIC LINKS USE THE SLUG, SO A PUBLISHED ONE MUST BE UNPUBLISHED FIRST
+func (s *Service) Delete(ctx context.Context, id int64) error {
+	// DELETE IN ONE STATEMENT, THE STATUS CHECK IS PART OF IT SO A LITERATURE PUBLISHED IN BETWEEN IS NEVER DELETED
+	deleted, err := s.q.DeleteDraftLiterature(ctx, id)
+	if err != nil {
+		return fmt.Errorf("delete literature: %w", err)
+	}
+	if deleted > 0 {
+		return nil
+	}
+
+	// NOTHING WAS DELETED, FIND OUT WHETHER THE LITERATURE IS MISSING OR PUBLISHED
+	_, err = s.q.GetLiteratureByID(ctx, id)
+	// TREAT NO ROWS AS NOT FOUND
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("get literature after delete: %w", err)
+	}
+	return ErrPublished
+}
+
+// saveParams MAPS THE REQUEST INTO THE COLUMNS THAT CREATE AND UPDATE SHARE, ID IS SET BY THE CALLER THAT NEEDS IT
+func saveParams(req SaveRequest, footnotes []byte, publishedAt *time.Time) db.UpdateLiteratureParams {
+	return db.UpdateLiteratureParams{
 		Slug:           req.Slug,
 		TitleJa:        req.TitleJA,
 		TitleID:        dbx.Text(req.TitleID),
@@ -127,15 +225,7 @@ func (s *Service) Create(ctx context.Context, req SaveRequest) (DetailResponse, 
 		Footnotes:      footnotes,
 		Status:         req.Status,
 		PublishedAt:    publishedAt,
-	})
-	// TREAT UNIQUE VIOLATION AS SLUG TAKEN
-	if dbx.IsUniqueViolation(err) {
-		return DetailResponse{}, ErrSlugTaken
 	}
-	if err != nil {
-		return DetailResponse{}, fmt.Errorf("create literature: %w", err)
-	}
-	return toDetail(row), nil
 }
 
 // footnotesJSON ENCODES THE SENT FOOTNOTES, AN EMPTY LIST BECOMES []
