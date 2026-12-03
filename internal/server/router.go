@@ -66,6 +66,7 @@ func New(ctx context.Context) (*Server, error) {
 		r.Mount("/songs", songHandler.Routes())
 		r.Mount("/admin/songs", songHandler.AdminRoutes())
 		r.Mount("/literature", literatureHandler.Routes())
+		r.Mount("/admin/literature", literatureHandler.AdminRoutes())
 	})
 
 	return &Server{router: r, pool: pool}, nil
