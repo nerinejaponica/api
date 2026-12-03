@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/nerinejaponica/api/internal/constant"
 	"github.com/nerinejaponica/api/internal/db"
+	"github.com/nerinejaponica/api/internal/dbx"
 	"github.com/nerinejaponica/api/internal/httpx"
 )
 
@@ -112,26 +112,27 @@ func (s *Service) Create(ctx context.Context, req SaveRequest) (MetadataResponse
 		publishedAt = &now
 	}
 
-	// INSERT SONG INTO DATABASE
+	// INSERT SONG INTO DATABASE, LYRICS AND FOOTNOTES START EMPTY
+	p := metadataParams(req, publishedAt)
 	row, err := s.q.CreateSong(ctx, db.CreateSongParams{
-		Slug:        req.Slug,
-		TitleJa:     req.TitleJA,
-		TitleRomaji: pgText(req.TitleRomaji),
-		TitleID:     pgText(req.TitleID),
-		CoverUrl:    pgText(req.CoverURL),
-		Year:        pgInt2(req.Year),
-		Album:       pgText(req.Album),
-		Description: pgText(req.Description),
-		Lyricist:    pgText(req.Lyricist),
-		Composer:    pgText(req.Composer),
-		MediaLinks:  mediaLinksJSON(req),
+		Slug:        p.Slug,
+		TitleJa:     p.TitleJa,
+		TitleRomaji: p.TitleRomaji,
+		TitleID:     p.TitleID,
+		CoverUrl:    p.CoverUrl,
+		Year:        p.Year,
+		Album:       p.Album,
+		Description: p.Description,
+		Lyricist:    p.Lyricist,
+		Composer:    p.Composer,
+		MediaLinks:  p.MediaLinks,
 		Lyrics:      []byte(emptyLyrics),
 		Footnotes:   []byte(emptyFootnotes),
-		Status:      req.Status,
-		PublishedAt: publishedAt,
+		Status:      p.Status,
+		PublishedAt: p.PublishedAt,
 	})
 	// TREAT UNIQUE VIOLATION AS SLUG TAKEN
-	if isUniqueViolation(err) {
+	if dbx.IsUniqueViolation(err) {
 		return MetadataResponse{}, ErrSlugTaken
 	}
 	if err != nil {
@@ -165,28 +166,15 @@ func (s *Service) Update(ctx context.Context, id int64, req SaveRequest) (Metada
 	}
 
 	// REPLACE METADATA COLUMNS, OPTIONAL COLUMNS NOT SENT BECOME NULL
-	row, err := s.q.UpdateSong(ctx, db.UpdateSongParams{
-		ID:          id,
-		Slug:        req.Slug,
-		TitleJa:     req.TitleJA,
-		TitleRomaji: pgText(req.TitleRomaji),
-		TitleID:     pgText(req.TitleID),
-		CoverUrl:    pgText(req.CoverURL),
-		Year:        pgInt2(req.Year),
-		Album:       pgText(req.Album),
-		Description: pgText(req.Description),
-		Lyricist:    pgText(req.Lyricist),
-		Composer:    pgText(req.Composer),
-		MediaLinks:  mediaLinksJSON(req),
-		Status:      req.Status,
-		PublishedAt: publishedAt,
-	})
+	params := metadataParams(req, publishedAt)
+	params.ID = id
+	row, err := s.q.UpdateSong(ctx, params)
 	// TREAT NO ROWS AS NOT FOUND, THE SONG CAN BE DELETED BETWEEN THE GET AND THE UPDATE
 	if errors.Is(err, pgx.ErrNoRows) {
 		return MetadataResponse{}, ErrNotFound
 	}
 	// TREAT UNIQUE VIOLATION AS SLUG TAKEN
-	if isUniqueViolation(err) {
+	if dbx.IsUniqueViolation(err) {
 		return MetadataResponse{}, ErrSlugTaken
 	}
 	if err != nil {
@@ -254,23 +242,21 @@ func mediaLinksJSON(req SaveRequest) []byte {
 	return []byte(emptyMediaLinks)
 }
 
-func pgText(s *string) pgtype.Text {
-	// NIL BECOMES SQL NULL
-	if s == nil {
-		return pgtype.Text{}
+// metadataParams MAPS THE REQUEST INTO THE COLUMNS THAT CREATE AND UPDATE SHARE, ID IS SET BY THE CALLER THAT NEEDS IT
+func metadataParams(req SaveRequest, publishedAt *time.Time) db.UpdateSongParams {
+	return db.UpdateSongParams{
+		Slug:        req.Slug,
+		TitleJa:     req.TitleJA,
+		TitleRomaji: dbx.Text(req.TitleRomaji),
+		TitleID:     dbx.Text(req.TitleID),
+		CoverUrl:    dbx.Text(req.CoverURL),
+		Year:        dbx.Int2(req.Year),
+		Album:       dbx.Text(req.Album),
+		Description: dbx.Text(req.Description),
+		Lyricist:    dbx.Text(req.Lyricist),
+		Composer:    dbx.Text(req.Composer),
+		MediaLinks:  mediaLinksJSON(req),
+		Status:      req.Status,
+		PublishedAt: publishedAt,
 	}
-	return pgtype.Text{String: *s, Valid: true}
-}
-
-func pgInt2(n *int16) pgtype.Int2 {
-	// NIL BECOMES SQL NULL
-	if n == nil {
-		return pgtype.Int2{}
-	}
-	return pgtype.Int2{Int16: *n, Valid: true}
-}
-
-func isUniqueViolation(err error) bool {
-	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolation
 }

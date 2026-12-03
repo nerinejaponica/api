@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/nerinejaponica/api/internal/db"
+	"github.com/nerinejaponica/api/internal/dbx"
 )
 
 // Response IS ONE LITERATURE IN A LIST, WITHOUT BODY AND FOOTNOTES
@@ -44,10 +44,10 @@ func toResponse(l db.ListPublishedLiteratureRow) Response {
 		ID:             l.ID,
 		Slug:           l.Slug,
 		TitleJA:        l.TitleJa,
-		TitleID:        textPtr(l.TitleID),
-		OriginalAuthor: textPtr(l.OriginalAuthor),
-		Year:           yearPtr(l.Year),
-		CoverURL:       textPtr(l.CoverUrl),
+		TitleID:        dbx.TextPtr(l.TitleID),
+		OriginalAuthor: dbx.TextPtr(l.OriginalAuthor),
+		Year:           dbx.Int2Ptr(l.Year),
+		CoverURL:       dbx.TextPtr(l.CoverUrl),
 		Status:         l.Status,
 		PublishedAt:    l.PublishedAt,
 	}
@@ -59,31 +59,15 @@ func toDetail(l db.Literature) DetailResponse {
 		ID:             l.ID,
 		Slug:           l.Slug,
 		TitleJA:        l.TitleJa,
-		TitleID:        textPtr(l.TitleID),
-		OriginalAuthor: textPtr(l.OriginalAuthor),
-		Year:           yearPtr(l.Year),
-		AozoraURL:      textPtr(l.AozoraUrl),
-		CoverURL:       textPtr(l.CoverUrl),
+		TitleID:        dbx.TextPtr(l.TitleID),
+		OriginalAuthor: dbx.TextPtr(l.OriginalAuthor),
+		Year:           dbx.Int2Ptr(l.Year),
+		AozoraURL:      dbx.TextPtr(l.AozoraUrl),
+		CoverURL:       dbx.TextPtr(l.CoverUrl),
 		Body:           l.Body,
 		Footnotes:      l.Footnotes,
 		Status:         l.Status,
 		PublishedAt:    l.PublishedAt,
 		UpdatedAt:      l.UpdatedAt,
 	}
-}
-
-func textPtr(t pgtype.Text) *string {
-	// NULL COLUMN BECOMES JSON null
-	if !t.Valid {
-		return nil
-	}
-	return &t.String
-}
-
-func yearPtr(y pgtype.Int2) *int16 {
-	// NULL COLUMN BECOMES JSON null
-	if !y.Valid {
-		return nil
-	}
-	return &y.Int16
 }
