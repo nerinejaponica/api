@@ -68,12 +68,14 @@ func (q *Queries) DeletePost(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
-const getPostBySlug = `-- name: GetPostBySlug :one
-SELECT id, slug, title, excerpt, cover_url, body, status, published_at, updated_at FROM posts WHERE slug = $1
+const getPublishedPostBySlug = `-- name: GetPublishedPostBySlug :one
+SELECT id, slug, title, excerpt, cover_url, body, status, published_at, updated_at
+FROM posts
+WHERE slug = $1 AND status = 'published'
 `
 
-func (q *Queries) GetPostBySlug(ctx context.Context, slug string) (Post, error) {
-	row := q.db.QueryRow(ctx, getPostBySlug, slug)
+func (q *Queries) GetPublishedPostBySlug(ctx context.Context, slug string) (Post, error) {
+	row := q.db.QueryRow(ctx, getPublishedPostBySlug, slug)
 	var i Post
 	err := row.Scan(
 		&i.ID,
@@ -89,14 +91,25 @@ func (q *Queries) GetPostBySlug(ctx context.Context, slug string) (Post, error) 
 	return i, err
 }
 
-const listPosts = `-- name: ListPosts :many
+const listPublishedPosts = `-- name: ListPublishedPosts :many
 SELECT id, slug, title, excerpt, cover_url, status, published_at
 FROM posts
-ORDER BY published_at DESC NULLS LAST, id DESC
-LIMIT 50
+WHERE status = 'published'
+  AND (
+    $1::timestamptz IS NULL
+    OR (published_at, id) < ($1::timestamptz, $2::bigint)
+  )
+ORDER BY published_at DESC, id DESC
+LIMIT $3
 `
 
-type ListPostsRow struct {
+type ListPublishedPostsParams struct {
+	CursorPublishedAt *time.Time
+	CursorID          pgtype.Int8
+	PageSize          int32
+}
+
+type ListPublishedPostsRow struct {
 	ID          int64
 	Slug        string
 	Title       string
@@ -106,15 +119,16 @@ type ListPostsRow struct {
 	PublishedAt *time.Time
 }
 
-func (q *Queries) ListPosts(ctx context.Context) ([]ListPostsRow, error) {
-	rows, err := q.db.Query(ctx, listPosts)
+// Keyset: urutan published_at DESC, id DESC; ambil page_size (limit+1) baris setelah cursor.
+func (q *Queries) ListPublishedPosts(ctx context.Context, arg ListPublishedPostsParams) ([]ListPublishedPostsRow, error) {
+	rows, err := q.db.Query(ctx, listPublishedPosts, arg.CursorPublishedAt, arg.CursorID, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListPostsRow
+	var items []ListPublishedPostsRow
 	for rows.Next() {
-		var i ListPostsRow
+		var i ListPublishedPostsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Slug,

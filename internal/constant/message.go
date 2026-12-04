@@ -14,6 +14,8 @@ const (
 	MsgSongNotFound     = "Lagu tidak ditemukan."
 	MsgSongPublished    = "lagu masih published"
 
+	MsgPostNotFound = "Tulisan tidak ditemukan."
+
 	MsgLiteratureNotFound = "Sastra tidak ditemukan."
 	MsgLiteratureInvalid  = "Data sastra tidak valid."
 

@@ -1,11 +1,19 @@
--- name: ListPosts :many
+-- name: ListPublishedPosts :many
+-- Keyset: urutan published_at DESC, id DESC; ambil page_size (limit+1) baris setelah cursor.
 SELECT id, slug, title, excerpt, cover_url, status, published_at
 FROM posts
-ORDER BY published_at DESC NULLS LAST, id DESC
-LIMIT 50;
+WHERE status = 'published'
+  AND (
+    sqlc.narg(cursor_published_at)::timestamptz IS NULL
+    OR (published_at, id) < (sqlc.narg(cursor_published_at)::timestamptz, sqlc.narg(cursor_id)::bigint)
+  )
+ORDER BY published_at DESC, id DESC
+LIMIT sqlc.arg(page_size);
 
--- name: GetPostBySlug :one
-SELECT * FROM posts WHERE slug = sqlc.arg(slug);
+-- name: GetPublishedPostBySlug :one
+SELECT *
+FROM posts
+WHERE slug = sqlc.arg(slug) AND status = 'published';
 
 -- name: CreatePost :one
 INSERT INTO posts (slug, title, excerpt, cover_url, body, status, published_at)
