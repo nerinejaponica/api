@@ -35,15 +35,13 @@ func (s *Service) ListPublished(ctx context.Context, page httpx.Page) (httpx.Lis
 	if err != nil {
 		return httpx.ListResponse[Response]{}, fmt.Errorf("list published posts: %w", err)
 	}
-	// MAP ROWS INTO RESPONSES
-	items := make([]Response, 0, len(rows))
-	for _, row := range rows {
-		items = append(items, toResponse(row))
-	}
-	// CUT THE EXTRA ROW AND BUILD THE NEXT CURSOR
-	return httpx.NewListResponse(items, page.Limit, func(r Response) httpx.Cursor {
-		return httpx.Cursor{PublishedAt: r.PublishedAt, ID: r.ID}
-	}), nil
+	// MAP ROWS INTO RESPONSES, CUT THE EXTRA ROW AND BUILD THE NEXT CURSOR
+	return httpx.MapPage(rows, page.Limit, toResponse, cursorOf), nil
+}
+
+// cursorOf POINTS TO THE LAST POST OF A PAGE
+func cursorOf(r Response) httpx.Cursor {
+	return httpx.Cursor{PublishedAt: r.PublishedAt, ID: r.ID}
 }
 
 func (s *Service) GetPublishedBySlug(ctx context.Context, slug string) (DetailResponse, error) {

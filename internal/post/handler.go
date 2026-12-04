@@ -40,19 +40,5 @@ func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
-	// PARSE LIMIT AND CURSOR
-	page, errs := httpx.ParsePage(r)
-	if len(errs) > 0 {
-		httpx.Error(w, http.StatusBadRequest, constant.CodeInvalidQuery, constant.MsgQueryInvalid, errs)
-		return
-	}
-
-	// GET PUBLISHED POSTS
-	items, err := h.svc.ListPublished(r.Context(), page)
-	if err != nil {
-		httpx.InternalError(w, r, err)
-		return
-	}
-	// SUCCESS GET POSTS
-	httpx.JSON(w, http.StatusOK, items)
+	httpx.ServeList(w, r, h.svc.ListPublished)
 }
