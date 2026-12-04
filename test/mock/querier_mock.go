@@ -307,21 +307,6 @@ func (mr *MockQuerierMockRecorder) GetLiteratureByID(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetLiteratureByID", reflect.TypeOf((*MockQuerier)(nil).GetLiteratureByID), ctx, id)
 }
 
-// GetPostBySlug mocks base method.
-func (m *MockQuerier) GetPostBySlug(ctx context.Context, slug string) (db.Post, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetPostBySlug", ctx, slug)
-	ret0, _ := ret[0].(db.Post)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// GetPostBySlug indicates an expected call of GetPostBySlug.
-func (mr *MockQuerierMockRecorder) GetPostBySlug(ctx, slug any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPostBySlug", reflect.TypeOf((*MockQuerier)(nil).GetPostBySlug), ctx, slug)
-}
-
 // GetPublishedLiteratureBySlug mocks base method.
 func (m *MockQuerier) GetPublishedLiteratureBySlug(ctx context.Context, slug string) (db.Literature, error) {
 	m.ctrl.T.Helper()
@@ -335,6 +320,21 @@ func (m *MockQuerier) GetPublishedLiteratureBySlug(ctx context.Context, slug str
 func (mr *MockQuerierMockRecorder) GetPublishedLiteratureBySlug(ctx, slug any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPublishedLiteratureBySlug", reflect.TypeOf((*MockQuerier)(nil).GetPublishedLiteratureBySlug), ctx, slug)
+}
+
+// GetPublishedPostBySlug mocks base method.
+func (m *MockQuerier) GetPublishedPostBySlug(ctx context.Context, slug string) (db.Post, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetPublishedPostBySlug", ctx, slug)
+	ret0, _ := ret[0].(db.Post)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetPublishedPostBySlug indicates an expected call of GetPublishedPostBySlug.
+func (mr *MockQuerierMockRecorder) GetPublishedPostBySlug(ctx, slug any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPublishedPostBySlug", reflect.TypeOf((*MockQuerier)(nil).GetPublishedPostBySlug), ctx, slug)
 }
 
 // GetPublishedSongBySlug mocks base method.
@@ -472,21 +472,6 @@ func (mr *MockQuerierMockRecorder) ListPostTags(ctx, postID any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPostTags", reflect.TypeOf((*MockQuerier)(nil).ListPostTags), ctx, postID)
 }
 
-// ListPosts mocks base method.
-func (m *MockQuerier) ListPosts(ctx context.Context) ([]db.ListPostsRow, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListPosts", ctx)
-	ret0, _ := ret[0].([]db.ListPostsRow)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// ListPosts indicates an expected call of ListPosts.
-func (mr *MockQuerierMockRecorder) ListPosts(ctx any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPosts", reflect.TypeOf((*MockQuerier)(nil).ListPosts), ctx)
-}
-
 // ListPublishedLiterature mocks base method.
 func (m *MockQuerier) ListPublishedLiterature(ctx context.Context, arg db.ListPublishedLiteratureParams) ([]db.ListPublishedLiteratureRow, error) {
 	m.ctrl.T.Helper()
@@ -500,6 +485,21 @@ func (m *MockQuerier) ListPublishedLiterature(ctx context.Context, arg db.ListPu
 func (mr *MockQuerierMockRecorder) ListPublishedLiterature(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPublishedLiterature", reflect.TypeOf((*MockQuerier)(nil).ListPublishedLiterature), ctx, arg)
+}
+
+// ListPublishedPosts mocks base method.
+func (m *MockQuerier) ListPublishedPosts(ctx context.Context, arg db.ListPublishedPostsParams) ([]db.ListPublishedPostsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListPublishedPosts", ctx, arg)
+	ret0, _ := ret[0].([]db.ListPublishedPostsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListPublishedPosts indicates an expected call of ListPublishedPosts.
+func (mr *MockQuerierMockRecorder) ListPublishedPosts(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListPublishedPosts", reflect.TypeOf((*MockQuerier)(nil).ListPublishedPosts), ctx, arg)
 }
 
 // ListPublishedSongs mocks base method.
