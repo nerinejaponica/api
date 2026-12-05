@@ -21,7 +21,7 @@ cover-html: cover
 check:
 	@test -z "$$(gofmt -l .)" || (echo "gofmt needed:"; gofmt -l .; exit 1)
 	go vet ./...
-	go test ./... -count=1
+	go test ./... -count=1 -v
 
 # INSTALL DEV TOOLS, PINNED TO A COMMIT HASH (v0.6.0)
 install-tools:
