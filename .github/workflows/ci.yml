@@ -27,9 +27,14 @@ jobs:
         with:
           go-version-file: go.mod
 
+      # gotestsum FOR THE TEST SUMMARY AND FAILED TEST ANNOTATIONS
+      - name: Install tools
+        run: make install-tools
+
       # SAME CHECKS AS "make check" ON LOCAL: gofmt, go vet, go test
+      # github-actions FORMAT GROUPS THE LOG PER PACKAGE AND PRINTS FAILURES AT THE END
       - name: Check
-        run: make check
+        run: make check TEST_FORMAT=github-actions
 
       - name: Build
         run: go build ./...
