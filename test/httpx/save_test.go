@@ -279,3 +279,96 @@ func TestServeDelete_UnknownErrorIsInternalError(t *testing.T) {
 		t.Errorf("status = %d, want 500", rec.Code)
 	}
 }
+
+// fillName GIVES A BLANK NAME A DEFAULT
+func fillName(b *checkedBody) {
+	if b.Name == "" {
+		b.Name = "bawaan"
+	}
+}
+
+// keepAsSent LEAVES THE BODY AS IT WAS SENT
+func keepAsSent(*checkedBody) {}
+
+// serveCreate SENDS A POST WITH A JSON BODY TO A ROUTER THAT USES ServeCreate
+func serveCreate(body string, prepare func(*checkedBody), create func(context.Context, checkedBody) (item, error)) *httptest.ResponseRecorder {
+	r := chi.NewRouter()
+	r.Post("/", func(w http.ResponseWriter, req *http.Request) {
+		httpx.ServeCreate[checkedBody](w, req, "Data tidak valid.", prepare, create, func(checkedBody) []httpx.ErrorRule {
+			return rules()[1:]
+		})
+	})
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)))
+	return rec
+}
+
+func TestServeCreate_CreatesWithDefaultsAndWritesCreated(t *testing.T) {
+	var got checkedBody
+
+	rec := serveCreate(`{}`, fillName, func(_ context.Context, b checkedBody) (item, error) {
+		got = b
+		return item{ID: 1}, nil
+	})
+
+	if rec.Code != http.StatusCreated || got.Name != "bawaan" {
+		t.Errorf("status = %d body = %+v, want 201 with the default name", rec.Code, got)
+	}
+}
+
+func TestServeCreate_InvalidJSONSkipsCreate(t *testing.T) {
+	called := false
+
+	rec := serveCreate(`{not json`, fillName, func(context.Context, checkedBody) (item, error) {
+		called = true
+		return item{}, nil
+	})
+
+	if rec.Code != http.StatusBadRequest || called {
+		t.Errorf("status = %d called = %v, want 400 without a create", rec.Code, called)
+	}
+}
+
+func TestServeCreate_DefaultsAreFilledBeforeValidation(t *testing.T) {
+	called := false
+
+	rec := serveCreate(`{"name":"  "}`, fillName, func(context.Context, checkedBody) (item, error) {
+		called = true
+		return item{}, nil
+	})
+
+	if rec.Code != http.StatusCreated || !called {
+		t.Errorf("status = %d called = %v, want the default to fix a blank name", rec.Code, called)
+	}
+}
+
+func TestServeCreate_InvalidFieldsAreUnprocessableAndSkipCreate(t *testing.T) {
+	called := false
+
+	rec := serveCreate(`{"name":"  "}`, keepAsSent, func(context.Context, checkedBody) (item, error) {
+		called = true
+		return item{}, nil
+	})
+
+	if rec.Code != http.StatusUnprocessableEntity || called {
+		t.Errorf("status = %d called = %v, want 422 without a create", rec.Code, called)
+	}
+}
+
+func TestServeCreate_KnownErrorUsesItsRule(t *testing.T) {
+	rec := serveCreate(`{"name":"a"}`, fillName, func(context.Context, checkedBody) (item, error) { return item{}, errTaken })
+
+	if rec.Code != http.StatusConflict {
+		t.Errorf("status = %d, want 409", rec.Code)
+	}
+}
+
+func TestServeCreate_UnknownErrorIsInternalError(t *testing.T) {
+	rec := serveCreate(`{"name":"a"}`, fillName, func(context.Context, checkedBody) (item, error) {
+		return item{}, errors.New("connection lost")
+	})
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500", rec.Code)
+	}
+}
