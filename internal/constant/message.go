@@ -19,6 +19,11 @@ const (
 
 	MsgSlugTakenPostClient = "Slug sudah dipakai tulisan lain."
 
+	MsgPostSlugLocked       = "slug terkunci setelah tulisan pernah dipublikasikan"
+	MsgPostPublished        = "tulisan masih published"
+	MsgSlugLockedPostClient = "Slug tidak bisa diubah karena tulisan pernah dipublikasikan."
+	MsgPostPublishedClient  = "Tulisan masih published. Ubah ke draft dulu sebelum menghapus."
+
 	MsgLiteratureNotFound = "Sastra tidak ditemukan."
 	MsgLiteratureInvalid  = "Data sastra tidak valid."
 
