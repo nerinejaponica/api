@@ -15,6 +15,19 @@ SELECT *
 FROM posts
 WHERE slug = sqlc.arg(slug) AND status = 'published';
 
+-- name: ListAdminPosts :many
+-- Keyset: urutan id DESC (terbaru dibuat dulu), semua status; ambil page_size (limit+1) baris setelah cursor.
+SELECT id, slug, title, excerpt, cover_url, status, published_at
+FROM posts
+WHERE sqlc.narg(cursor_id)::bigint IS NULL OR id < sqlc.narg(cursor_id)::bigint
+ORDER BY id DESC
+LIMIT sqlc.arg(page_size);
+
+-- name: GetPostByID :one
+SELECT *
+FROM posts
+WHERE id = sqlc.arg(id);
+
 -- name: CreatePost :one
 INSERT INTO posts (slug, title, excerpt, cover_url, body, status, published_at)
 VALUES (

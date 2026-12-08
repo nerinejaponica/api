@@ -68,6 +68,29 @@ func (q *Queries) DeletePost(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const getPostByID = `-- name: GetPostByID :one
+SELECT id, slug, title, excerpt, cover_url, body, status, published_at, updated_at
+FROM posts
+WHERE id = $1
+`
+
+func (q *Queries) GetPostByID(ctx context.Context, id int64) (Post, error) {
+	row := q.db.QueryRow(ctx, getPostByID, id)
+	var i Post
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Title,
+		&i.Excerpt,
+		&i.CoverUrl,
+		&i.Body,
+		&i.Status,
+		&i.PublishedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getPublishedPostBySlug = `-- name: GetPublishedPostBySlug :one
 SELECT id, slug, title, excerpt, cover_url, body, status, published_at, updated_at
 FROM posts
@@ -89,6 +112,58 @@ func (q *Queries) GetPublishedPostBySlug(ctx context.Context, slug string) (Post
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const listAdminPosts = `-- name: ListAdminPosts :many
+SELECT id, slug, title, excerpt, cover_url, status, published_at
+FROM posts
+WHERE $1::bigint IS NULL OR id < $1::bigint
+ORDER BY id DESC
+LIMIT $2
+`
+
+type ListAdminPostsParams struct {
+	CursorID pgtype.Int8
+	PageSize int32
+}
+
+type ListAdminPostsRow struct {
+	ID          int64
+	Slug        string
+	Title       string
+	Excerpt     pgtype.Text
+	CoverUrl    pgtype.Text
+	Status      string
+	PublishedAt *time.Time
+}
+
+// Keyset: urutan id DESC (terbaru dibuat dulu), semua status; ambil page_size (limit+1) baris setelah cursor.
+func (q *Queries) ListAdminPosts(ctx context.Context, arg ListAdminPostsParams) ([]ListAdminPostsRow, error) {
+	rows, err := q.db.Query(ctx, listAdminPosts, arg.CursorID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAdminPostsRow
+	for rows.Next() {
+		var i ListAdminPostsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Slug,
+			&i.Title,
+			&i.Excerpt,
+			&i.CoverUrl,
+			&i.Status,
+			&i.PublishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listPublishedPosts = `-- name: ListPublishedPosts :many
