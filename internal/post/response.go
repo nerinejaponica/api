@@ -44,6 +44,11 @@ func toResponse(p db.ListPublishedPostsRow) Response {
 	}
 }
 
+// MAP ADMIN LIST ROW INTO API RESPONSE, IT HAS THE SAME COLUMNS AS A PUBLIC ROW
+func toAdminResponse(p db.ListAdminPostsRow) Response {
+	return toResponse(db.ListPublishedPostsRow(p))
+}
+
 // MAP FULL DATABASE MODEL INTO DETAIL RESPONSE
 func toDetail(p db.Post) DetailResponse {
 	return DetailResponse{
