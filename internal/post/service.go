@@ -9,9 +9,13 @@ import (
 	"github.com/nerinejaponica/api/internal/db"
 	"github.com/nerinejaponica/api/internal/dbx"
 	"github.com/nerinejaponica/api/internal/httpx"
+	"github.com/nerinejaponica/api/internal/publish"
 )
 
-var ErrNotFound = errors.New(constant.MsgPostNotFound)
+var (
+	ErrNotFound  = errors.New(constant.MsgPostNotFound)
+	ErrSlugTaken = errors.New(constant.MsgSlugTaken)
+)
 
 type Service struct {
 	q db.Querier
@@ -41,6 +45,51 @@ func (s *Service) GetPublishedBySlug(ctx context.Context, slug string) (DetailRe
 	// GET PUBLISHED POST FROM DATABASE
 	row, err := s.q.GetPublishedPostBySlug(ctx, slug)
 	err = dbx.Found("get post by slug", err, ErrNotFound)
+	if err != nil {
+		return DetailResponse{}, err
+	}
+	return toDetail(row), nil
+}
+
+func (s *Service) ListAdmin(ctx context.Context, page httpx.Page) (httpx.ListResponse[Response], error) {
+	// GET POSTS OF ALL STATUSES FROM DATABASE, THE CURSOR HOLDS THE ID ONLY
+	size, _, id := dbx.Keyset(page)
+	rows, err := s.q.ListAdminPosts(ctx, db.ListAdminPostsParams{PageSize: size, CursorID: id})
+	if err != nil {
+		return httpx.ListResponse[Response]{}, fmt.Errorf("list admin posts: %w", err)
+	}
+	// MAP ROWS INTO RESPONSES, CUT THE EXTRA ROW AND BUILD THE NEXT CURSOR
+	return httpx.MapPage(rows, page.Limit, toAdminResponse, idCursor), nil
+}
+
+// idCursor POINTS TO THE LAST POST OF AN ADMIN PAGE
+func idCursor(r Response) httpx.Cursor {
+	return httpx.Cursor{ID: r.ID}
+}
+
+func (s *Service) GetByID(ctx context.Context, id int64) (DetailResponse, error) {
+	// GET POST OF ANY STATUS FROM DATABASE
+	row, err := s.q.GetPostByID(ctx, id)
+	err = dbx.Found("get post by id", err, ErrNotFound)
+	if err != nil {
+		return DetailResponse{}, err
+	}
+	return toDetail(row), nil
+}
+
+func (s *Service) Create(ctx context.Context, req SaveRequest) (DetailResponse, error) {
+	// INSERT POST INTO DATABASE, PUBLISHED TIME IS SET ONLY WHEN STATUS IS PUBLISHED
+	row, err := s.q.CreatePost(ctx, db.CreatePostParams{
+		Slug:        req.Slug,
+		Title:       req.Title,
+		Excerpt:     dbx.Text(req.Excerpt),
+		CoverUrl:    dbx.Text(req.CoverURL),
+		Body:        req.Body,
+		Status:      req.Status,
+		PublishedAt: publish.At(nil, req.Status),
+	})
+	// TREAT UNIQUE VIOLATION AS SLUG TAKEN
+	err = dbx.Saved("create post", err, nil, ErrSlugTaken)
 	if err != nil {
 		return DetailResponse{}, err
 	}
