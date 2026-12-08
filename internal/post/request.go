@@ -16,6 +16,13 @@ type SaveRequest struct {
 	Status   string  `json:"status"`
 }
 
+// DefaultStatus MAKES A NEW ROW A DRAFT WHEN NO STATUS IS SENT, AN UPDATE NEVER CALLS IT
+func (req *SaveRequest) DefaultStatus() {
+	if req.Status == "" {
+		req.Status = StatusDraft
+	}
+}
+
 func (req *SaveRequest) Normalize() {
 	// TRIM WHITESPACE FROM REQUIRED TEXT, BODY IS KEPT AS IT IS BECAUSE LINE BREAKS AND INDENTS ARE PART OF THE TEXT
 	req.Slug = strings.TrimSpace(req.Slug)
