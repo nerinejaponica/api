@@ -56,12 +56,13 @@ func (q *Queries) CreatePost(ctx context.Context, arg CreatePostParams) (Post, e
 	return i, err
 }
 
-const deletePost = `-- name: DeletePost :execrows
-DELETE FROM posts WHERE id = $1
+const deleteDraftPost = `-- name: DeleteDraftPost :execrows
+DELETE FROM posts WHERE id = $1 AND status <> 'published'
 `
 
-func (q *Queries) DeletePost(ctx context.Context, id int64) (int64, error) {
-	result, err := q.db.Exec(ctx, deletePost, id)
+// Hanya menghapus yang belum published; slug post published dipakai tautan publik.
+func (q *Queries) DeleteDraftPost(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDraftPost, id)
 	if err != nil {
 		return 0, err
 	}
@@ -221,4 +222,55 @@ func (q *Queries) ListPublishedPosts(ctx context.Context, arg ListPublishedPosts
 		return nil, err
 	}
 	return items, nil
+}
+
+const updatePost = `-- name: UpdatePost :one
+UPDATE posts
+SET slug = $1,
+    title = $2,
+    excerpt = $3,
+    cover_url = $4,
+    body = $5,
+    status = $6,
+    published_at = $7,
+    updated_at = now()
+WHERE id = $8
+RETURNING id, slug, title, excerpt, cover_url, body, status, published_at, updated_at
+`
+
+type UpdatePostParams struct {
+	Slug        string
+	Title       string
+	Excerpt     pgtype.Text
+	CoverUrl    pgtype.Text
+	Body        string
+	Status      string
+	PublishedAt *time.Time
+	ID          int64
+}
+
+func (q *Queries) UpdatePost(ctx context.Context, arg UpdatePostParams) (Post, error) {
+	row := q.db.QueryRow(ctx, updatePost,
+		arg.Slug,
+		arg.Title,
+		arg.Excerpt,
+		arg.CoverUrl,
+		arg.Body,
+		arg.Status,
+		arg.PublishedAt,
+		arg.ID,
+	)
+	var i Post
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Title,
+		&i.Excerpt,
+		&i.CoverUrl,
+		&i.Body,
+		&i.Status,
+		&i.PublishedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

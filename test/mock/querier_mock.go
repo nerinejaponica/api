@@ -232,6 +232,21 @@ func (mr *MockQuerierMockRecorder) DeleteDraftLiterature(ctx, id any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteDraftLiterature", reflect.TypeOf((*MockQuerier)(nil).DeleteDraftLiterature), ctx, id)
 }
 
+// DeleteDraftPost mocks base method.
+func (m *MockQuerier) DeleteDraftPost(ctx context.Context, id int64) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteDraftPost", ctx, id)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeleteDraftPost indicates an expected call of DeleteDraftPost.
+func (mr *MockQuerierMockRecorder) DeleteDraftPost(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteDraftPost", reflect.TypeOf((*MockQuerier)(nil).DeleteDraftPost), ctx, id)
+}
+
 // DeleteDraftSong mocks base method.
 func (m *MockQuerier) DeleteDraftSong(ctx context.Context, id int64) (int64, error) {
 	m.ctrl.T.Helper()
@@ -245,21 +260,6 @@ func (m *MockQuerier) DeleteDraftSong(ctx context.Context, id int64) (int64, err
 func (mr *MockQuerierMockRecorder) DeleteDraftSong(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteDraftSong", reflect.TypeOf((*MockQuerier)(nil).DeleteDraftSong), ctx, id)
-}
-
-// DeletePost mocks base method.
-func (m *MockQuerier) DeletePost(ctx context.Context, id int64) (int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "DeletePost", ctx, id)
-	ret0, _ := ret[0].(int64)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// DeletePost indicates an expected call of DeletePost.
-func (mr *MockQuerierMockRecorder) DeletePost(ctx, id any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeletePost", reflect.TypeOf((*MockQuerier)(nil).DeletePost), ctx, id)
 }
 
 // GetAdminByEmail mocks base method.
@@ -650,6 +650,21 @@ func (m *MockQuerier) UpdateLiterature(ctx context.Context, arg db.UpdateLiterat
 func (mr *MockQuerierMockRecorder) UpdateLiterature(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateLiterature", reflect.TypeOf((*MockQuerier)(nil).UpdateLiterature), ctx, arg)
+}
+
+// UpdatePost mocks base method.
+func (m *MockQuerier) UpdatePost(ctx context.Context, arg db.UpdatePostParams) (db.Post, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdatePost", ctx, arg)
+	ret0, _ := ret[0].(db.Post)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpdatePost indicates an expected call of UpdatePost.
+func (mr *MockQuerierMockRecorder) UpdatePost(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdatePost", reflect.TypeOf((*MockQuerier)(nil).UpdatePost), ctx, arg)
 }
 
 // UpdateSong mocks base method.
