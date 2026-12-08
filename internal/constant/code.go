@@ -9,6 +9,7 @@ const (
 	CodeSlugLocked          = "slug_locked"
 	CodeSongPublished       = "song_published"
 	CodeLiteraturePublished = "literature_published"
+	CodePostPublished       = "post_published"
 	CodeNotFound            = "not_found"
 	CodeMethodNotAllowed    = "method_not_allowed"
 	CodeServerInitFailed    = "server_init_failed"

@@ -13,8 +13,10 @@ import (
 )
 
 var (
-	ErrNotFound  = errors.New(constant.MsgPostNotFound)
-	ErrSlugTaken = errors.New(constant.MsgSlugTaken)
+	ErrNotFound   = errors.New(constant.MsgPostNotFound)
+	ErrSlugTaken  = errors.New(constant.MsgSlugTaken)
+	ErrSlugLocked = errors.New(constant.MsgPostSlugLocked)
+	ErrPublished  = errors.New(constant.MsgPostPublished)
 )
 
 type Service struct {
@@ -94,4 +96,41 @@ func (s *Service) Create(ctx context.Context, req SaveRequest) (DetailResponse, 
 		return DetailResponse{}, err
 	}
 	return toDetail(row), nil
+}
+
+// Update REPLACES EVERY COLUMN OF A POST, OPTIONAL COLUMNS NOT SENT BECOME NULL
+func (s *Service) Update(ctx context.Context, id int64, req SaveRequest) (DetailResponse, error) {
+	// GET CURRENT POST, IT DECIDES THE SLUG LOCK AND THE PUBLISHED TIME
+	current, err := s.q.GetPostByID(ctx, id)
+	err = dbx.Found("get post for update", err, ErrNotFound)
+	if err != nil {
+		return DetailResponse{}, err
+	}
+
+	// LOCK THE SLUG ONCE THE POST HAS BEEN PUBLISHED, BECAUSE PUBLIC LINKS USE IT
+	if publish.SlugLocked(current.PublishedAt, current.Slug, req.Slug) {
+		return DetailResponse{}, ErrSlugLocked
+	}
+
+	// REPLACE COLUMNS, THE POST CAN BE DELETED BETWEEN THE GET AND THE UPDATE
+	row, err := s.q.UpdatePost(ctx, db.UpdatePostParams{
+		ID:          id,
+		Slug:        req.Slug,
+		Title:       req.Title,
+		Excerpt:     dbx.Text(req.Excerpt),
+		CoverUrl:    dbx.Text(req.CoverURL),
+		Body:        req.Body,
+		Status:      req.Status,
+		PublishedAt: publish.At(current.PublishedAt, req.Status),
+	})
+	err = dbx.Saved("update post", err, ErrNotFound, ErrSlugTaken)
+	if err != nil {
+		return DetailResponse{}, err
+	}
+	return toDetail(row), nil
+}
+
+// Delete REMOVES A POST THAT IS NOT PUBLISHED, PUBLIC LINKS USE THE SLUG, SO A PUBLISHED ONE MUST BE UNPUBLISHED FIRST
+func (s *Service) Delete(ctx context.Context, id int64) error {
+	return publish.DeleteDraft(ctx, id, "post", s.q.DeleteDraftPost, s.q.GetPostByID, ErrNotFound, ErrPublished)
 }
