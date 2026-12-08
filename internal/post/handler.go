@@ -30,9 +30,9 @@ func (h *Handler) Routes() chi.Router {
 
 func (h *Handler) AdminRoutes() chi.Router {
 	r := chi.NewRouter()
-	r.Get("/", h.listAdmin)
-	r.Get("/{id}", h.detailAdmin)
 	r.Post("/", h.create)
+	r.Get("/{id}", h.detailAdmin)
+	r.Get("/", h.listAdmin)
 	return r
 }
 
@@ -56,25 +56,12 @@ func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) detailAdmin(w http.ResponseWriter, r *http.Request) {
-	// PARSE ID FROM PATH
-	id, ok := httpx.ParseID(w, r)
-	if !ok {
-		return
-	}
-
-	// GET POST BY ID, ANY STATUS
-	item, err := h.svc.GetByID(r.Context(), id)
-	if err != nil {
-		httpx.WriteError(w, r, err, notFoundRule)
-		return
-	}
-	// SUCCESS GET POST
-	httpx.JSON(w, http.StatusOK, item)
+	httpx.ServeByID(w, r, h.svc.GetByID, notFoundRule)
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	// DECODE AND NORMALIZE REQUEST BODY, CREATE USES DRAFT AS DEFAULT STATUS
-	req, ok := decodeSaveRequest(w, r)
+	req, ok := httpx.DecodeSave[SaveRequest](w, r)
 	if !ok {
 		return
 	}
@@ -83,9 +70,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// VALIDATE REQUEST
-	errs := req.Validate()
-	if len(errs) > 0 {
-		httpx.Error(w, http.StatusUnprocessableEntity, constant.CodeValidationFailed, constant.MsgPostInvalid, errs)
+	if httpx.Invalid(w, constant.MsgPostInvalid, req.Validate()) {
 		return
 	}
 
@@ -106,15 +91,4 @@ func slugTakenRule(slug string) httpx.ErrorRule {
 		Code: constant.CodeSlugTaken, Message: constant.MsgSlugTakenPostClient,
 		Details: map[string]string{"slug": slug},
 	}
-}
-
-// decodeSaveRequest DECODES AND NORMALIZES THE BODY OF CREATE AND UPDATE, AND WRITES THE ERROR WHEN THE BODY IS NOT VALID JSON
-func decodeSaveRequest(w http.ResponseWriter, r *http.Request) (SaveRequest, bool) {
-	var req SaveRequest
-	if err := httpx.DecodeJSON(w, r, &req); err != nil {
-		httpx.Error(w, http.StatusBadRequest, constant.CodeInvalidJSON, err.Error(), nil)
-		return SaveRequest{}, false
-	}
-	req.Normalize()
-	return req, true
 }
