@@ -1,12 +1,22 @@
 package song
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/nerinejaponica/api/internal/constant"
 	"github.com/nerinejaponica/api/internal/httpx"
+)
+
+var (
+	notFoundRule = httpx.ErrorRule{
+		Err: ErrNotFound, Status: http.StatusNotFound,
+		Code: constant.CodeNotFound, Message: constant.MsgSongNotFound,
+	}
+	publishedRule = httpx.ErrorRule{
+		Err: ErrPublished, Status: http.StatusConflict,
+		Code: constant.CodeSongPublished, Message: constant.MsgSongPublishedClient,
+	}
 )
 
 type Handler struct {
@@ -36,32 +46,14 @@ func (h *Handler) AdminRoutes() chi.Router {
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
-	// PARSE LIMIT AND CURSOR
-	page, errs := httpx.ParsePage(r)
-	if len(errs) > 0 {
-		httpx.Error(w, http.StatusBadRequest, constant.CodeInvalidQuery, constant.MsgQueryInvalid, errs)
-		return
-	}
-
-	// GET PUBLISHED SONGS
-	songs, err := h.svc.ListPublished(r.Context(), page)
-	if err != nil {
-		httpx.InternalError(w, r, err)
-		return
-	}
-	// SUCCESS GET SONGS
-	httpx.JSON(w, http.StatusOK, songs)
+	httpx.ServeList(w, r, h.svc.ListPublished)
 }
 
 func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
 	// GET PUBLISHED SONG BY SLUG
 	song, err := h.svc.GetPublishedBySlug(r.Context(), chi.URLParam(r, "slug"))
-	switch {
-	case errors.Is(err, ErrNotFound):
-		httpx.Error(w, http.StatusNotFound, constant.CodeNotFound, constant.MsgSongNotFound, nil)
-		return
-	case err != nil:
-		httpx.InternalError(w, r, err)
+	if err != nil {
+		httpx.WriteError(w, r, err, notFoundRule)
 		return
 	}
 	// SUCCESS GET SONG
@@ -69,21 +61,7 @@ func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
-	// PARSE LIMIT AND CURSOR
-	page, errs := httpx.ParsePage(r)
-	if len(errs) > 0 {
-		httpx.Error(w, http.StatusBadRequest, constant.CodeInvalidQuery, constant.MsgQueryInvalid, errs)
-		return
-	}
-
-	// GET SONGS OF ALL STATUSES
-	songs, err := h.svc.ListAdmin(r.Context(), page)
-	if err != nil {
-		httpx.InternalError(w, r, err)
-		return
-	}
-	// SUCCESS GET SONGS
-	httpx.JSON(w, http.StatusOK, songs)
+	httpx.ServeList(w, r, h.svc.ListAdmin)
 }
 
 func (h *Handler) detailAdmin(w http.ResponseWriter, r *http.Request) {
@@ -95,12 +73,8 @@ func (h *Handler) detailAdmin(w http.ResponseWriter, r *http.Request) {
 
 	// GET SONG BY ID, ANY STATUS
 	song, err := h.svc.GetByID(r.Context(), id)
-	switch {
-	case errors.Is(err, ErrNotFound):
-		httpx.Error(w, http.StatusNotFound, constant.CodeNotFound, constant.MsgSongNotFound, nil)
-		return
-	case err != nil:
-		httpx.InternalError(w, r, err)
+	if err != nil {
+		httpx.WriteError(w, r, err, notFoundRule)
 		return
 	}
 	// SUCCESS GET SONG
@@ -126,12 +100,8 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 
 	// CREATE SONG
 	song, err := h.svc.Create(r.Context(), req)
-	switch {
-	case errors.Is(err, ErrSlugTaken):
-		httpx.Error(w, http.StatusConflict, constant.CodeSlugTaken, constant.MsgSlugTakenClient, map[string]string{"slug": req.Slug})
-		return
-	case err != nil:
-		httpx.InternalError(w, r, err)
+	if err != nil {
+		httpx.WriteError(w, r, err, slugTakenRule(req.Slug))
 		return
 	}
 	// SUCCESS CREATE SONG
@@ -160,18 +130,8 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 
 	// UPDATE SONG
 	song, err := h.svc.Update(r.Context(), id, req)
-	switch {
-	case errors.Is(err, ErrNotFound):
-		httpx.Error(w, http.StatusNotFound, constant.CodeNotFound, constant.MsgSongNotFound, nil)
-		return
-	case errors.Is(err, ErrSlugLocked):
-		httpx.Error(w, http.StatusConflict, constant.CodeSlugLocked, constant.MsgSlugLockedClient, map[string]string{"slug": req.Slug})
-		return
-	case errors.Is(err, ErrSlugTaken):
-		httpx.Error(w, http.StatusConflict, constant.CodeSlugTaken, constant.MsgSlugTakenClient, map[string]string{"slug": req.Slug})
-		return
-	case err != nil:
-		httpx.InternalError(w, r, err)
+	if err != nil {
+		httpx.WriteError(w, r, err, notFoundRule, slugLockedRule(req.Slug), slugTakenRule(req.Slug))
 		return
 	}
 	// SUCCESS UPDATE SONG
@@ -201,12 +161,8 @@ func (h *Handler) updateLyrics(w http.ResponseWriter, r *http.Request) {
 
 	// UPDATE LYRICS
 	saved, err := h.svc.UpdateLyrics(r.Context(), id, req)
-	switch {
-	case errors.Is(err, ErrNotFound):
-		httpx.Error(w, http.StatusNotFound, constant.CodeNotFound, constant.MsgSongNotFound, nil)
-		return
-	case err != nil:
-		httpx.InternalError(w, r, err)
+	if err != nil {
+		httpx.WriteError(w, r, err, notFoundRule)
 		return
 	}
 	// SUCCESS UPDATE LYRICS, WARNINGS DO NOT BLOCK SAVING BUT ARE SHOWN TO THE EDITOR
@@ -222,19 +178,30 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 
 	// DELETE SONG, A PUBLISHED SONG MUST BE UNPUBLISHED FIRST BECAUSE PUBLIC LINKS USE ITS SLUG
 	err := h.svc.Delete(r.Context(), id)
-	switch {
-	case errors.Is(err, ErrNotFound):
-		httpx.Error(w, http.StatusNotFound, constant.CodeNotFound, constant.MsgSongNotFound, nil)
-		return
-	case errors.Is(err, ErrPublished):
-		httpx.Error(w, http.StatusConflict, constant.CodeSongPublished, constant.MsgSongPublishedClient, nil)
-		return
-	case err != nil:
-		httpx.InternalError(w, r, err)
+	if err != nil {
+		httpx.WriteError(w, r, err, notFoundRule, publishedRule)
 		return
 	}
 	// SUCCESS DELETE SONG, NOTHING LEFT TO RETURN
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// slugTakenRule ANSWERS 409 AND SHOWS THE SLUG THAT IS ALREADY USED
+func slugTakenRule(slug string) httpx.ErrorRule {
+	return httpx.ErrorRule{
+		Err: ErrSlugTaken, Status: http.StatusConflict,
+		Code: constant.CodeSlugTaken, Message: constant.MsgSlugTakenClient,
+		Details: map[string]string{"slug": slug},
+	}
+}
+
+// slugLockedRule ANSWERS 409 AND SHOWS THE SLUG THAT CANNOT CHANGE
+func slugLockedRule(slug string) httpx.ErrorRule {
+	return httpx.ErrorRule{
+		Err: ErrSlugLocked, Status: http.StatusConflict,
+		Code: constant.CodeSlugLocked, Message: constant.MsgSlugLockedClient,
+		Details: map[string]string{"slug": slug},
+	}
 }
 
 // decodeSaveRequest DECODES AND NORMALIZES THE BODY OF CREATE AND UPDATE, AND WRITES THE ERROR WHEN THE BODY IS NOT VALID JSON

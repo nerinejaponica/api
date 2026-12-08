@@ -7,12 +7,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/nerinejaponica/api/internal/constant"
 	"github.com/nerinejaponica/api/internal/db"
 	"github.com/nerinejaponica/api/internal/dbx"
 	"github.com/nerinejaponica/api/internal/httpx"
+	"github.com/nerinejaponica/api/internal/publish"
 )
 
 var (
@@ -31,89 +30,51 @@ func NewService(q db.Querier) *Service {
 }
 
 func (s *Service) ListPublished(ctx context.Context, page httpx.Page) (httpx.ListResponse[Response], error) {
-	// BUILD QUERY PARAMS, FETCH ONE EXTRA ROW TO KNOW IF ANOTHER PAGE EXISTS
-	params := db.ListPublishedSongsParams{PageSize: int32(page.Limit + 1)}
-	if page.Cursor != nil {
-		params.CursorPublishedAt = page.Cursor.PublishedAt
-		params.CursorID = pgtype.Int8{Int64: page.Cursor.ID, Valid: true}
-	}
-
 	// GET PUBLISHED SONGS FROM DATABASE
-	rows, err := s.q.ListPublishedSongs(ctx, params)
+	size, publishedAt, id := dbx.Keyset(page)
+	rows, err := s.q.ListPublishedSongs(ctx, db.ListPublishedSongsParams{PageSize: size, CursorPublishedAt: publishedAt, CursorID: id})
 	if err != nil {
 		return httpx.ListResponse[Response]{}, fmt.Errorf("list published songs: %w", err)
 	}
-	// MAP ROWS INTO RESPONSES
-	items := make([]Response, 0, len(rows))
-	for _, row := range rows {
-		items = append(items, toResponse(db.ListAdminSongsRow(row)))
-	}
-	// CUT THE EXTRA ROW AND BUILD THE NEXT CURSOR
-	return httpx.NewListResponse(items, page.Limit, func(r Response) httpx.Cursor {
-		return httpx.Cursor{PublishedAt: r.PublishedAt, ID: r.ID}
-	}), nil
+	// MAP ROWS INTO RESPONSES, CUT THE EXTRA ROW AND BUILD THE NEXT CURSOR
+	return httpx.MapPage(rows, page.Limit, toPublishedResponse, publishedCursor), nil
 }
 
 func (s *Service) GetPublishedBySlug(ctx context.Context, slug string) (DetailResponse, error) {
 	// GET PUBLISHED SONG FROM DATABASE
 	row, err := s.q.GetPublishedSongBySlug(ctx, slug)
-	// TREAT NO ROWS AS NOT FOUND
-	if errors.Is(err, pgx.ErrNoRows) {
-		return DetailResponse{}, ErrNotFound
-	}
+	err = dbx.Found("get song by slug", err, ErrNotFound)
 	if err != nil {
-		return DetailResponse{}, fmt.Errorf("get song by slug: %w", err)
+		return DetailResponse{}, err
 	}
 	return toDetail(row), nil
 }
 
 func (s *Service) ListAdmin(ctx context.Context, page httpx.Page) (httpx.ListResponse[Response], error) {
-	// BUILD QUERY PARAMS, FETCH ONE EXTRA ROW TO KNOW IF ANOTHER PAGE EXISTS
-	params := db.ListAdminSongsParams{PageSize: int32(page.Limit + 1)}
-	if page.Cursor != nil {
-		params.CursorID = pgtype.Int8{Int64: page.Cursor.ID, Valid: true}
-	}
-
-	// GET SONGS OF ALL STATUSES FROM DATABASE
-	rows, err := s.q.ListAdminSongs(ctx, params)
+	// GET SONGS OF ALL STATUSES FROM DATABASE, THE CURSOR HOLDS THE ID ONLY
+	size, _, id := dbx.Keyset(page)
+	rows, err := s.q.ListAdminSongs(ctx, db.ListAdminSongsParams{PageSize: size, CursorID: id})
 	if err != nil {
 		return httpx.ListResponse[Response]{}, fmt.Errorf("list admin songs: %w", err)
 	}
-	// MAP ROWS INTO RESPONSES
-	items := make([]Response, 0, len(rows))
-	for _, row := range rows {
-		items = append(items, toResponse(row))
-	}
-	// CUT THE EXTRA ROW AND BUILD THE NEXT CURSOR FROM ID ONLY
-	return httpx.NewListResponse(items, page.Limit, func(r Response) httpx.Cursor {
-		return httpx.Cursor{ID: r.ID}
-	}), nil
+	// MAP ROWS INTO RESPONSES, CUT THE EXTRA ROW AND BUILD THE NEXT CURSOR
+	return httpx.MapPage(rows, page.Limit, toResponse, idCursor), nil
 }
 
 func (s *Service) GetByID(ctx context.Context, id int64) (DetailResponse, error) {
 	// GET SONG OF ANY STATUS FROM DATABASE
 	row, err := s.q.GetSongByID(ctx, id)
-	// TREAT NO ROWS AS NOT FOUND
-	if errors.Is(err, pgx.ErrNoRows) {
-		return DetailResponse{}, ErrNotFound
-	}
+	err = dbx.Found("get song by id", err, ErrNotFound)
 	if err != nil {
-		return DetailResponse{}, fmt.Errorf("get song by id: %w", err)
+		return DetailResponse{}, err
 	}
 	return toDetail(row), nil
 }
 
 // Create SAVES A NEW SONG WITH EMPTY LYRICS AND FOOTNOTES, THEY ARE FILLED LATER BY UpdateLyrics
 func (s *Service) Create(ctx context.Context, req SaveRequest) (MetadataResponse, error) {
-	// SET PUBLISHED TIME ONLY WHEN STATUS IS PUBLISHED
-	var publishedAt *time.Time
-	if req.Status == StatusPublished {
-		now := time.Now().UTC()
-		publishedAt = &now
-	}
-
-	// INSERT SONG INTO DATABASE, LYRICS AND FOOTNOTES START EMPTY
-	p := metadataParams(req, publishedAt)
+	// INSERT SONG INTO DATABASE, PUBLISHED TIME IS SET ONLY WHEN STATUS IS PUBLISHED, LYRICS AND FOOTNOTES START EMPTY
+	p := metadataParams(req, publish.At(nil, req.Status))
 	row, err := s.q.CreateSong(ctx, db.CreateSongParams{
 		Slug:        p.Slug,
 		TitleJa:     p.TitleJa,
@@ -132,11 +93,9 @@ func (s *Service) Create(ctx context.Context, req SaveRequest) (MetadataResponse
 		PublishedAt: p.PublishedAt,
 	})
 	// TREAT UNIQUE VIOLATION AS SLUG TAKEN
-	if dbx.IsUniqueViolation(err) {
-		return MetadataResponse{}, ErrSlugTaken
-	}
+	err = dbx.Saved("create song", err, nil, ErrSlugTaken)
 	if err != nil {
-		return MetadataResponse{}, fmt.Errorf("create song: %w", err)
+		return MetadataResponse{}, err
 	}
 	return toMetadata(row), nil
 }
@@ -145,40 +104,23 @@ func (s *Service) Create(ctx context.Context, req SaveRequest) (MetadataResponse
 func (s *Service) Update(ctx context.Context, id int64, req SaveRequest) (MetadataResponse, error) {
 	// GET CURRENT SONG, IT DECIDES THE SLUG LOCK AND THE PUBLISHED TIME
 	current, err := s.q.GetSongByID(ctx, id)
-	// TREAT NO ROWS AS NOT FOUND
-	if errors.Is(err, pgx.ErrNoRows) {
-		return MetadataResponse{}, ErrNotFound
-	}
+	err = dbx.Found("get song for update", err, ErrNotFound)
 	if err != nil {
-		return MetadataResponse{}, fmt.Errorf("get song for update: %w", err)
+		return MetadataResponse{}, err
 	}
 
 	// LOCK THE SLUG ONCE THE SONG HAS BEEN PUBLISHED, BECAUSE PUBLIC LINKS USE IT
-	if current.PublishedAt != nil && req.Slug != current.Slug {
+	if publish.SlugLocked(current.PublishedAt, current.Slug, req.Slug) {
 		return MetadataResponse{}, ErrSlugLocked
 	}
 
-	// SET PUBLISHED TIME ONLY ON FIRST PUBLISH, UNPUBLISH AND RE-PUBLISH KEEP THE FIRST TIME
-	publishedAt := current.PublishedAt
-	if publishedAt == nil && req.Status == StatusPublished {
-		now := time.Now().UTC()
-		publishedAt = &now
-	}
-
-	// REPLACE METADATA COLUMNS, OPTIONAL COLUMNS NOT SENT BECOME NULL
-	params := metadataParams(req, publishedAt)
+	// REPLACE METADATA COLUMNS, OPTIONAL COLUMNS NOT SENT BECOME NULL, THE SONG CAN BE DELETED BETWEEN THE GET AND THE UPDATE
+	params := metadataParams(req, publish.At(current.PublishedAt, req.Status))
 	params.ID = id
 	row, err := s.q.UpdateSong(ctx, params)
-	// TREAT NO ROWS AS NOT FOUND, THE SONG CAN BE DELETED BETWEEN THE GET AND THE UPDATE
-	if errors.Is(err, pgx.ErrNoRows) {
-		return MetadataResponse{}, ErrNotFound
-	}
-	// TREAT UNIQUE VIOLATION AS SLUG TAKEN
-	if dbx.IsUniqueViolation(err) {
-		return MetadataResponse{}, ErrSlugTaken
-	}
+	err = dbx.Saved("update song", err, ErrNotFound, ErrSlugTaken)
 	if err != nil {
-		return MetadataResponse{}, fmt.Errorf("update song: %w", err)
+		return MetadataResponse{}, err
 	}
 	return toMetadata(row), nil
 }
@@ -201,37 +143,31 @@ func (s *Service) UpdateLyrics(ctx context.Context, id int64, req LyricsRequest)
 		Lyrics:    lyricsJSON,
 		Footnotes: footnotesJSON,
 	})
-	// TREAT NO ROWS AS NOT FOUND
-	if errors.Is(err, pgx.ErrNoRows) {
-		return LyricsResponse{}, ErrNotFound
-	}
+	err = dbx.Found("update song lyrics", err, ErrNotFound)
 	if err != nil {
-		return LyricsResponse{}, fmt.Errorf("update song lyrics: %w", err)
+		return LyricsResponse{}, err
 	}
 	return toLyricsResponse(row), nil
 }
 
 // Delete REMOVES A SONG THAT IS NOT PUBLISHED, PUBLIC LINKS USE THE SLUG, SO A PUBLISHED SONG MUST BE UNPUBLISHED FIRST
 func (s *Service) Delete(ctx context.Context, id int64) error {
-	// DELETE IN ONE STATEMENT, THE STATUS CHECK IS PART OF IT SO A SONG PUBLISHED IN BETWEEN IS NEVER DELETED
-	deleted, err := s.q.DeleteDraftSong(ctx, id)
-	if err != nil {
-		return fmt.Errorf("delete song: %w", err)
-	}
-	if deleted > 0 {
-		return nil
-	}
+	return publish.DeleteDraft(ctx, id, "song", s.q.DeleteDraftSong, s.q.GetSongByID, ErrNotFound, ErrPublished)
+}
 
-	// NOTHING WAS DELETED, FIND OUT WHETHER THE SONG IS MISSING OR PUBLISHED
-	_, err = s.q.GetSongByID(ctx, id)
-	// TREAT NO ROWS AS NOT FOUND
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotFound
-	}
-	if err != nil {
-		return fmt.Errorf("get song after delete: %w", err)
-	}
-	return ErrPublished
+// publishedCursor POINTS TO THE LAST SONG OF A PUBLIC PAGE
+func publishedCursor(r Response) httpx.Cursor {
+	return httpx.Cursor{PublishedAt: r.PublishedAt, ID: r.ID}
+}
+
+// idCursor POINTS TO THE LAST SONG OF AN ADMIN PAGE
+func idCursor(r Response) httpx.Cursor {
+	return httpx.Cursor{ID: r.ID}
+}
+
+// toPublishedResponse MAPS A PUBLIC ROW, IT HAS THE SAME COLUMNS AS AN ADMIN ROW
+func toPublishedResponse(row db.ListPublishedSongsRow) Response {
+	return toResponse(db.ListAdminSongsRow(row))
 }
 
 // mediaLinksJSON RETURNS THE SENT MEDIA LINKS, OR AN EMPTY OBJECT WHEN NOT SENT
