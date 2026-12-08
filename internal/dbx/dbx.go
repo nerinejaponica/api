@@ -54,7 +54,7 @@ func IsUniqueViolation(err error) bool {
 
 // Found TURNS THE ERROR OF A SINGLE ROW QUERY INTO notFound WHEN NO ROW MATCHED, op NAMES THE QUERY IN OTHER ERRORS
 func Found(op string, err error, notFound error) error {
-	if errors.Is(err, pgx.ErrNoRows) {
+	if notFound != nil && errors.Is(err, pgx.ErrNoRows) {
 		return notFound
 	}
 	if err != nil {
