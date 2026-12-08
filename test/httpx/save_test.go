@@ -128,3 +128,154 @@ func TestServeByID_UnknownErrorIsInternalError(t *testing.T) {
 		t.Errorf("status = %d, want 500", rec.Code)
 	}
 }
+
+// checkedBody IS A REQUEST BODY THAT TRIMS AND CHECKS ITSELF
+type checkedBody struct {
+	Name string `json:"name"`
+}
+
+func (b *checkedBody) Normalize() { b.Name = strings.TrimSpace(b.Name) }
+
+func (b checkedBody) Validate() map[string]string {
+	if b.Name == "" {
+		return map[string]string{"name": "wajib diisi"}
+	}
+	return map[string]string{}
+}
+
+// serveUpdate SENDS A PUT WITH A JSON BODY TO /{id} OF A ROUTER THAT USES ServeUpdate
+func serveUpdate(target, body string, update func(context.Context, int64, checkedBody) (item, error)) *httptest.ResponseRecorder {
+	r := chi.NewRouter()
+	r.Put("/{id}", func(w http.ResponseWriter, req *http.Request) {
+		httpx.ServeUpdate[checkedBody](w, req, "Data tidak valid.", update, func(checkedBody) []httpx.ErrorRule {
+			return rules()[:1]
+		})
+	})
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, target, strings.NewReader(body)))
+	return rec
+}
+
+func TestServeUpdate_UpdatesWithNormalizedBodyAndWritesTheRow(t *testing.T) {
+	var gotID int64
+	var gotBody checkedBody
+
+	rec := serveUpdate("/7", `{"name":"  Keigo "}`, func(_ context.Context, id int64, b checkedBody) (item, error) {
+		gotID, gotBody = id, b
+		return item{ID: id}, nil
+	})
+
+	if rec.Code != http.StatusOK || gotID != 7 || gotBody.Name != "Keigo" {
+		t.Errorf("status = %d id = %d body = %+v, want 200 for id 7 with the trimmed name", rec.Code, gotID, gotBody)
+	}
+}
+
+func TestServeUpdate_InvalidIDSkipsUpdate(t *testing.T) {
+	called := false
+
+	rec := serveUpdate("/abc", `{"name":"a"}`, func(context.Context, int64, checkedBody) (item, error) {
+		called = true
+		return item{}, nil
+	})
+
+	if rec.Code != http.StatusBadRequest || called {
+		t.Errorf("status = %d called = %v, want 400 without an update", rec.Code, called)
+	}
+}
+
+func TestServeUpdate_InvalidJSONSkipsUpdate(t *testing.T) {
+	called := false
+
+	rec := serveUpdate("/7", `{not json`, func(context.Context, int64, checkedBody) (item, error) {
+		called = true
+		return item{}, nil
+	})
+
+	if rec.Code != http.StatusBadRequest || called {
+		t.Errorf("status = %d called = %v, want 400 without an update", rec.Code, called)
+	}
+}
+
+func TestServeUpdate_InvalidFieldsAreUnprocessableAndSkipUpdate(t *testing.T) {
+	called := false
+
+	rec := serveUpdate("/7", `{"name":"  "}`, func(context.Context, int64, checkedBody) (item, error) {
+		called = true
+		return item{}, nil
+	})
+
+	if rec.Code != http.StatusUnprocessableEntity || called {
+		t.Errorf("status = %d called = %v, want 422 without an update", rec.Code, called)
+	}
+}
+
+func TestServeUpdate_KnownErrorUsesItsRule(t *testing.T) {
+	rec := serveUpdate("/7", `{"name":"a"}`, func(context.Context, int64, checkedBody) (item, error) { return item{}, errMissing })
+
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("status = %d, want 404", rec.Code)
+	}
+}
+
+func TestServeUpdate_UnknownErrorIsInternalError(t *testing.T) {
+	rec := serveUpdate("/7", `{"name":"a"}`, func(context.Context, int64, checkedBody) (item, error) {
+		return item{}, errors.New("connection lost")
+	})
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500", rec.Code)
+	}
+}
+
+// serveDelete SENDS A DELETE TO /{id} OF A ROUTER THAT USES ServeDelete
+func serveDelete(target string, del func(context.Context, int64) error) *httptest.ResponseRecorder {
+	r := chi.NewRouter()
+	r.Delete("/{id}", func(w http.ResponseWriter, req *http.Request) {
+		httpx.ServeDelete(w, req, del, rules()...)
+	})
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, target, nil))
+	return rec
+}
+
+func TestServeDelete_DeletedRowIsNoContent(t *testing.T) {
+	var asked int64
+
+	rec := serveDelete("/7", func(_ context.Context, id int64) error {
+		asked = id
+		return nil
+	})
+
+	if rec.Code != http.StatusNoContent || rec.Body.Len() != 0 || asked != 7 {
+		t.Errorf("status = %d body = %q id = %d, want 204 without a body for id 7", rec.Code, rec.Body.String(), asked)
+	}
+}
+
+func TestServeDelete_InvalidIDSkipsDelete(t *testing.T) {
+	called := false
+
+	rec := serveDelete("/abc", func(context.Context, int64) error {
+		called = true
+		return nil
+	})
+
+	if rec.Code != http.StatusBadRequest || called {
+		t.Errorf("status = %d called = %v, want 400 without a delete", rec.Code, called)
+	}
+}
+
+func TestServeDelete_KnownErrorUsesItsRule(t *testing.T) {
+	rec := serveDelete("/7", func(context.Context, int64) error { return errTaken })
+
+	if rec.Code != http.StatusConflict {
+		t.Errorf("status = %d, want 409", rec.Code)
+	}
+}
+
+func TestServeDelete_UnknownErrorIsInternalError(t *testing.T) {
+	rec := serveDelete("/7", func(context.Context, int64) error { return errors.New("connection lost") })
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500", rec.Code)
+	}
+}
