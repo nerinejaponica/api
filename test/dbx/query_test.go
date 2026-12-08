@@ -40,6 +40,14 @@ func TestFound_OtherErrorIsWrappedWithOperation(t *testing.T) {
 	}
 }
 
+func TestFound_NoRowsWithoutNotFoundErrorIsKept(t *testing.T) {
+	err := dbx.Found("create song", pgx.ErrNoRows, nil)
+
+	if !errors.Is(err, pgx.ErrNoRows) {
+		t.Errorf("err = %v, want the no rows error kept", err)
+	}
+}
+
 func TestSaved_NoErrorIsNil(t *testing.T) {
 	if err := dbx.Saved("create song", nil, errMissing, errTaken); err != nil {
 		t.Errorf("err = %v, want nil", err)
