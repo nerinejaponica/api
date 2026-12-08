@@ -5,10 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/nerinejaponica/api/internal/constant"
 	"github.com/nerinejaponica/api/internal/db"
+	"github.com/nerinejaponica/api/internal/dbx"
 	"github.com/nerinejaponica/api/internal/httpx"
 )
 
@@ -23,36 +22,27 @@ func NewService(q db.Querier) *Service {
 }
 
 func (s *Service) ListPublished(ctx context.Context, page httpx.Page) (httpx.ListResponse[Response], error) {
-	// BUILD QUERY PARAMS, FETCH ONE EXTRA ROW TO KNOW IF ANOTHER PAGE EXISTS
-	params := db.ListPublishedPostsParams{PageSize: int32(page.Limit + 1)}
-	if page.Cursor != nil {
-		params.CursorPublishedAt = page.Cursor.PublishedAt
-		params.CursorID = pgtype.Int8{Int64: page.Cursor.ID, Valid: true}
-	}
-
 	// GET PUBLISHED POSTS FROM DATABASE
-	rows, err := s.q.ListPublishedPosts(ctx, params)
+	size, publishedAt, id := dbx.Keyset(page)
+	rows, err := s.q.ListPublishedPosts(ctx, db.ListPublishedPostsParams{PageSize: size, CursorPublishedAt: publishedAt, CursorID: id})
 	if err != nil {
 		return httpx.ListResponse[Response]{}, fmt.Errorf("list published posts: %w", err)
 	}
 	// MAP ROWS INTO RESPONSES, CUT THE EXTRA ROW AND BUILD THE NEXT CURSOR
-	return httpx.MapPage(rows, page.Limit, toResponse, cursorOf), nil
+	return httpx.MapPage(rows, page.Limit, toResponse, publishedCursor), nil
 }
 
-// cursorOf POINTS TO THE LAST POST OF A PAGE
-func cursorOf(r Response) httpx.Cursor {
+// publishedCursor POINTS TO THE LAST POST OF A PUBLIC PAGE
+func publishedCursor(r Response) httpx.Cursor {
 	return httpx.Cursor{PublishedAt: r.PublishedAt, ID: r.ID}
 }
 
 func (s *Service) GetPublishedBySlug(ctx context.Context, slug string) (DetailResponse, error) {
 	// GET PUBLISHED POST FROM DATABASE
 	row, err := s.q.GetPublishedPostBySlug(ctx, slug)
-	// TREAT NO ROWS AS NOT FOUND
-	if errors.Is(err, pgx.ErrNoRows) {
-		return DetailResponse{}, ErrNotFound
-	}
+	err = dbx.Found("get post by slug", err, ErrNotFound)
 	if err != nil {
-		return DetailResponse{}, fmt.Errorf("get post by slug: %w", err)
+		return DetailResponse{}, err
 	}
 	return toDetail(row), nil
 }

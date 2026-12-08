@@ -1,13 +1,17 @@
 package post
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/nerinejaponica/api/internal/constant"
 	"github.com/nerinejaponica/api/internal/httpx"
 )
+
+var notFoundRule = httpx.ErrorRule{
+	Err: ErrNotFound, Status: http.StatusNotFound,
+	Code: constant.CodeNotFound, Message: constant.MsgPostNotFound,
+}
 
 type Handler struct {
 	svc *Service
@@ -27,12 +31,8 @@ func (h *Handler) Routes() chi.Router {
 func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
 	// GET PUBLISHED POST BY SLUG
 	item, err := h.svc.GetPublishedBySlug(r.Context(), chi.URLParam(r, "slug"))
-	if errors.Is(err, ErrNotFound) {
-		httpx.Error(w, http.StatusNotFound, constant.CodeNotFound, constant.MsgPostNotFound, nil)
-		return
-	}
 	if err != nil {
-		httpx.InternalError(w, r, err)
+		httpx.WriteError(w, r, err, notFoundRule)
 		return
 	}
 	// SUCCESS GET POST
