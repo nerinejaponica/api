@@ -36,5 +36,19 @@ VALUES (
 )
 RETURNING *;
 
--- name: DeletePost :execrows
-DELETE FROM posts WHERE id = sqlc.arg(id);
+-- name: UpdatePost :one
+UPDATE posts
+SET slug = sqlc.arg(slug),
+    title = sqlc.arg(title),
+    excerpt = sqlc.narg(excerpt),
+    cover_url = sqlc.narg(cover_url),
+    body = sqlc.arg(body),
+    status = sqlc.arg(status),
+    published_at = sqlc.narg(published_at),
+    updated_at = now()
+WHERE id = sqlc.arg(id)
+RETURNING *;
+
+-- name: DeleteDraftPost :execrows
+-- Hanya menghapus yang belum published; slug post published dipakai tautan publik.
+DELETE FROM posts WHERE id = sqlc.arg(id) AND status <> 'published';
