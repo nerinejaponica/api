@@ -7,12 +7,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/nerinejaponica/api/internal/constant"
 	"github.com/nerinejaponica/api/internal/db"
 	"github.com/nerinejaponica/api/internal/dbx"
 	"github.com/nerinejaponica/api/internal/httpx"
+	"github.com/nerinejaponica/api/internal/publish"
 )
 
 var (
@@ -31,93 +30,56 @@ func NewService(q db.Querier) *Service {
 }
 
 func (s *Service) ListPublished(ctx context.Context, page httpx.Page) (httpx.ListResponse[Response], error) {
-	// BUILD QUERY PARAMS, FETCH ONE EXTRA ROW TO KNOW IF ANOTHER PAGE EXISTS
-	params := db.ListPublishedLiteratureParams{PageSize: int32(page.Limit + 1)}
-	if page.Cursor != nil {
-		params.CursorPublishedAt = page.Cursor.PublishedAt
-		params.CursorID = pgtype.Int8{Int64: page.Cursor.ID, Valid: true}
-	}
-
 	// GET PUBLISHED LITERATURE FROM DATABASE
-	rows, err := s.q.ListPublishedLiterature(ctx, params)
+	size, publishedAt, id := dbx.Keyset(page)
+	rows, err := s.q.ListPublishedLiterature(ctx, db.ListPublishedLiteratureParams{PageSize: size, CursorPublishedAt: publishedAt, CursorID: id})
 	if err != nil {
 		return httpx.ListResponse[Response]{}, fmt.Errorf("list published literature: %w", err)
 	}
-	// MAP ROWS INTO RESPONSES
-	items := make([]Response, 0, len(rows))
-	for _, row := range rows {
-		items = append(items, toResponse(row))
-	}
-	// CUT THE EXTRA ROW AND BUILD THE NEXT CURSOR
-	return httpx.NewListResponse(items, page.Limit, func(r Response) httpx.Cursor {
-		return httpx.Cursor{PublishedAt: r.PublishedAt, ID: r.ID}
-	}), nil
+	// MAP ROWS INTO RESPONSES, CUT THE EXTRA ROW AND BUILD THE NEXT CURSOR
+	return httpx.MapPage(rows, page.Limit, toResponse, publishedCursor), nil
 }
 
 func (s *Service) GetPublishedBySlug(ctx context.Context, slug string) (DetailResponse, error) {
 	// GET PUBLISHED LITERATURE FROM DATABASE
 	row, err := s.q.GetPublishedLiteratureBySlug(ctx, slug)
-	// TREAT NO ROWS AS NOT FOUND
-	if errors.Is(err, pgx.ErrNoRows) {
-		return DetailResponse{}, ErrNotFound
-	}
+	err = dbx.Found("get literature by slug", err, ErrNotFound)
 	if err != nil {
-		return DetailResponse{}, fmt.Errorf("get literature by slug: %w", err)
+		return DetailResponse{}, err
 	}
 	return toDetail(row), nil
 }
 
 func (s *Service) ListAdmin(ctx context.Context, page httpx.Page) (httpx.ListResponse[Response], error) {
-	// BUILD QUERY PARAMS, FETCH ONE EXTRA ROW TO KNOW IF ANOTHER PAGE EXISTS
-	params := db.ListAdminLiteratureParams{PageSize: int32(page.Limit + 1)}
-	if page.Cursor != nil {
-		params.CursorID = pgtype.Int8{Int64: page.Cursor.ID, Valid: true}
-	}
-
-	// GET LITERATURE OF ALL STATUSES FROM DATABASE
-	rows, err := s.q.ListAdminLiterature(ctx, params)
+	// GET LITERATURE OF ALL STATUSES FROM DATABASE, THE CURSOR HOLDS THE ID ONLY
+	size, _, id := dbx.Keyset(page)
+	rows, err := s.q.ListAdminLiterature(ctx, db.ListAdminLiteratureParams{PageSize: size, CursorID: id})
 	if err != nil {
 		return httpx.ListResponse[Response]{}, fmt.Errorf("list admin literature: %w", err)
 	}
-	// MAP ROWS INTO RESPONSES
-	items := make([]Response, 0, len(rows))
-	for _, row := range rows {
-		items = append(items, toResponse(db.ListPublishedLiteratureRow(row)))
-	}
-	// CUT THE EXTRA ROW AND BUILD THE NEXT CURSOR FROM ID ONLY
-	return httpx.NewListResponse(items, page.Limit, func(r Response) httpx.Cursor {
-		return httpx.Cursor{ID: r.ID}
-	}), nil
+	// MAP ROWS INTO RESPONSES, CUT THE EXTRA ROW AND BUILD THE NEXT CURSOR
+	return httpx.MapPage(rows, page.Limit, toAdminResponse, idCursor), nil
 }
 
 func (s *Service) GetByID(ctx context.Context, id int64) (DetailResponse, error) {
 	// GET LITERATURE OF ANY STATUS FROM DATABASE
 	row, err := s.q.GetLiteratureByID(ctx, id)
-	// TREAT NO ROWS AS NOT FOUND
-	if errors.Is(err, pgx.ErrNoRows) {
-		return DetailResponse{}, ErrNotFound
-	}
+	err = dbx.Found("get literature by id", err, ErrNotFound)
 	if err != nil {
-		return DetailResponse{}, fmt.Errorf("get literature by id: %w", err)
+		return DetailResponse{}, err
 	}
 	return toDetail(row), nil
 }
 
 func (s *Service) Create(ctx context.Context, req SaveRequest) (DetailResponse, error) {
-	// SET PUBLISHED TIME ONLY WHEN STATUS IS PUBLISHED
-	var publishedAt *time.Time
-	if req.Status == StatusPublished {
-		now := time.Now().UTC()
-		publishedAt = &now
-	}
 	// FOOTNOTES ARE STORED AS A JSON LIST
 	footnotes, err := footnotesJSON(req)
 	if err != nil {
 		return DetailResponse{}, fmt.Errorf("encode footnotes: %w", err)
 	}
 
-	// INSERT LITERATURE INTO DATABASE
-	p := saveParams(req, footnotes, publishedAt)
+	// INSERT LITERATURE INTO DATABASE, PUBLISHED TIME IS SET ONLY WHEN STATUS IS PUBLISHED
+	p := saveParams(req, footnotes, publish.At(nil, req.Status))
 	row, err := s.q.CreateLiterature(ctx, db.CreateLiteratureParams{
 		Slug:           p.Slug,
 		TitleJa:        p.TitleJa,
@@ -132,11 +94,9 @@ func (s *Service) Create(ctx context.Context, req SaveRequest) (DetailResponse, 
 		PublishedAt:    p.PublishedAt,
 	})
 	// TREAT UNIQUE VIOLATION AS SLUG TAKEN
-	if dbx.IsUniqueViolation(err) {
-		return DetailResponse{}, ErrSlugTaken
-	}
+	err = dbx.Saved("create literature", err, nil, ErrSlugTaken)
 	if err != nil {
-		return DetailResponse{}, fmt.Errorf("create literature: %w", err)
+		return DetailResponse{}, err
 	}
 	return toDetail(row), nil
 }
@@ -145,24 +105,14 @@ func (s *Service) Create(ctx context.Context, req SaveRequest) (DetailResponse, 
 func (s *Service) Update(ctx context.Context, id int64, req SaveRequest) (DetailResponse, error) {
 	// GET CURRENT LITERATURE, IT DECIDES THE SLUG LOCK AND THE PUBLISHED TIME
 	current, err := s.q.GetLiteratureByID(ctx, id)
-	// TREAT NO ROWS AS NOT FOUND
-	if errors.Is(err, pgx.ErrNoRows) {
-		return DetailResponse{}, ErrNotFound
-	}
+	err = dbx.Found("get literature for update", err, ErrNotFound)
 	if err != nil {
-		return DetailResponse{}, fmt.Errorf("get literature for update: %w", err)
+		return DetailResponse{}, err
 	}
 
 	// LOCK THE SLUG ONCE THE LITERATURE HAS BEEN PUBLISHED, BECAUSE PUBLIC LINKS USE IT
-	if current.PublishedAt != nil && req.Slug != current.Slug {
+	if publish.SlugLocked(current.PublishedAt, current.Slug, req.Slug) {
 		return DetailResponse{}, ErrSlugLocked
-	}
-
-	// SET PUBLISHED TIME ONLY ON FIRST PUBLISH, UNPUBLISH AND RE-PUBLISH KEEP THE FIRST TIME
-	publishedAt := current.PublishedAt
-	if publishedAt == nil && req.Status == StatusPublished {
-		now := time.Now().UTC()
-		publishedAt = &now
 	}
 	// FOOTNOTES ARE STORED AS A JSON LIST
 	footnotes, err := footnotesJSON(req)
@@ -170,45 +120,35 @@ func (s *Service) Update(ctx context.Context, id int64, req SaveRequest) (Detail
 		return DetailResponse{}, fmt.Errorf("encode footnotes: %w", err)
 	}
 
-	// REPLACE COLUMNS
-	params := saveParams(req, footnotes, publishedAt)
+	// REPLACE COLUMNS, THE LITERATURE CAN BE DELETED BETWEEN THE GET AND THE UPDATE
+	params := saveParams(req, footnotes, publish.At(current.PublishedAt, req.Status))
 	params.ID = id
 	row, err := s.q.UpdateLiterature(ctx, params)
-	// TREAT NO ROWS AS NOT FOUND, THE LITERATURE CAN BE DELETED BETWEEN THE GET AND THE UPDATE
-	if errors.Is(err, pgx.ErrNoRows) {
-		return DetailResponse{}, ErrNotFound
-	}
-	// TREAT UNIQUE VIOLATION AS SLUG TAKEN
-	if dbx.IsUniqueViolation(err) {
-		return DetailResponse{}, ErrSlugTaken
-	}
+	err = dbx.Saved("update literature", err, ErrNotFound, ErrSlugTaken)
 	if err != nil {
-		return DetailResponse{}, fmt.Errorf("update literature: %w", err)
+		return DetailResponse{}, err
 	}
 	return toDetail(row), nil
 }
 
 // Delete REMOVES A LITERATURE THAT IS NOT PUBLISHED, PUBLIC LINKS USE THE SLUG, SO A PUBLISHED ONE MUST BE UNPUBLISHED FIRST
 func (s *Service) Delete(ctx context.Context, id int64) error {
-	// DELETE IN ONE STATEMENT, THE STATUS CHECK IS PART OF IT SO A LITERATURE PUBLISHED IN BETWEEN IS NEVER DELETED
-	deleted, err := s.q.DeleteDraftLiterature(ctx, id)
-	if err != nil {
-		return fmt.Errorf("delete literature: %w", err)
-	}
-	if deleted > 0 {
-		return nil
-	}
+	return publish.DeleteDraft(ctx, id, "literature", s.q.DeleteDraftLiterature, s.q.GetLiteratureByID, ErrNotFound, ErrPublished)
+}
 
-	// NOTHING WAS DELETED, FIND OUT WHETHER THE LITERATURE IS MISSING OR PUBLISHED
-	_, err = s.q.GetLiteratureByID(ctx, id)
-	// TREAT NO ROWS AS NOT FOUND
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotFound
-	}
-	if err != nil {
-		return fmt.Errorf("get literature after delete: %w", err)
-	}
-	return ErrPublished
+// publishedCursor POINTS TO THE LAST LITERATURE OF A PUBLIC PAGE
+func publishedCursor(r Response) httpx.Cursor {
+	return httpx.Cursor{PublishedAt: r.PublishedAt, ID: r.ID}
+}
+
+// idCursor POINTS TO THE LAST LITERATURE OF AN ADMIN PAGE
+func idCursor(r Response) httpx.Cursor {
+	return httpx.Cursor{ID: r.ID}
+}
+
+// toAdminResponse MAPS AN ADMIN ROW, IT HAS THE SAME COLUMNS AS A PUBLIC ROW
+func toAdminResponse(row db.ListAdminLiteratureRow) Response {
+	return toResponse(db.ListPublishedLiteratureRow(row))
 }
 
 // saveParams MAPS THE REQUEST INTO THE COLUMNS THAT CREATE AND UPDATE SHARE, ID IS SET BY THE CALLER THAT NEEDS IT
