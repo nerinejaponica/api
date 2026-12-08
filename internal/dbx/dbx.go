@@ -3,9 +3,13 @@ package dbx
 
 import (
 	"errors"
+	"fmt"
+	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/nerinejaponica/api/internal/httpx"
 )
 
 const pgUniqueViolation = "23505"
@@ -46,4 +50,33 @@ func Int2Ptr(n pgtype.Int2) *int16 {
 func IsUniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == pgUniqueViolation
+}
+
+// Found TURNS THE ERROR OF A SINGLE ROW QUERY INTO notFound WHEN NO ROW MATCHED, op NAMES THE QUERY IN OTHER ERRORS
+func Found(op string, err error, notFound error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return notFound
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	return nil
+}
+
+// Saved IS Found FOR A QUERY THAT WRITES A ROW, A TAKEN UNIQUE VALUE BECOMES taken
+func Saved(op string, err error, notFound, taken error) error {
+	if IsUniqueViolation(err) {
+		return taken
+	}
+	return Found(op, err, notFound)
+}
+
+// Keyset TURNS A PAGE INTO THE PARAMETERS EVERY KEYSET LIST QUERY TAKES, ONE EXTRA ROW IS ASKED TO KNOW IF ANOTHER PAGE EXISTS
+func Keyset(page httpx.Page) (size int32, publishedAt *time.Time, id pgtype.Int8) {
+	size = int32(page.Limit + 1)
+	if page.Cursor != nil {
+		publishedAt = page.Cursor.PublishedAt
+		id = pgtype.Int8{Int64: page.Cursor.ID, Valid: true}
+	}
+	return size, publishedAt, id
 }
