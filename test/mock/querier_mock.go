@@ -307,6 +307,21 @@ func (mr *MockQuerierMockRecorder) GetLiteratureByID(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetLiteratureByID", reflect.TypeOf((*MockQuerier)(nil).GetLiteratureByID), ctx, id)
 }
 
+// GetPostByID mocks base method.
+func (m *MockQuerier) GetPostByID(ctx context.Context, id int64) (db.Post, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetPostByID", ctx, id)
+	ret0, _ := ret[0].(db.Post)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetPostByID indicates an expected call of GetPostByID.
+func (mr *MockQuerierMockRecorder) GetPostByID(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPostByID", reflect.TypeOf((*MockQuerier)(nil).GetPostByID), ctx, id)
+}
+
 // GetPublishedLiteratureBySlug mocks base method.
 func (m *MockQuerier) GetPublishedLiteratureBySlug(ctx context.Context, slug string) (db.Literature, error) {
 	m.ctrl.T.Helper()
@@ -410,6 +425,21 @@ func (m *MockQuerier) ListAdminLiterature(ctx context.Context, arg db.ListAdminL
 func (mr *MockQuerierMockRecorder) ListAdminLiterature(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAdminLiterature", reflect.TypeOf((*MockQuerier)(nil).ListAdminLiterature), ctx, arg)
+}
+
+// ListAdminPosts mocks base method.
+func (m *MockQuerier) ListAdminPosts(ctx context.Context, arg db.ListAdminPostsParams) ([]db.ListAdminPostsRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAdminPosts", ctx, arg)
+	ret0, _ := ret[0].([]db.ListAdminPostsRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListAdminPosts indicates an expected call of ListAdminPosts.
+func (mr *MockQuerierMockRecorder) ListAdminPosts(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAdminPosts", reflect.TypeOf((*MockQuerier)(nil).ListAdminPosts), ctx, arg)
 }
 
 // ListAdminSongs mocks base method.
