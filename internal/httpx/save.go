@@ -110,3 +110,34 @@ func ServeDelete(w http.ResponseWriter, r *http.Request, del func(context.Contex
 	// SUCCESS
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// ServeCreate DECODES AND CHECKS THE BODY, CREATES THE ROW AND WRITES IT AS JSON, prepare FILLS DEFAULTS BEFORE THE CHECK
+func ServeCreate[T any, P Validated[T], R any](
+	w http.ResponseWriter,
+	r *http.Request,
+	invalid string,
+	prepare func(*T),
+	create func(context.Context, T) (R, error),
+	rules func(T) []ErrorRule,
+) {
+	// DECODE AND NORMALIZE THE BODY
+	req, ok := DecodeSave[T, P](w, r)
+	if !ok {
+		return
+	}
+
+	// FILL DEFAULTS, THEN VALIDATE THE BODY
+	prepare(&req)
+	if Invalid(w, invalid, P(&req).Validate()) {
+		return
+	}
+
+	// CREATE THE ROW
+	item, err := create(r.Context(), req)
+	if err != nil {
+		WriteError(w, r, err, rules(req)...)
+		return
+	}
+	// SUCCESS
+	JSON(w, http.StatusCreated, item)
+}
