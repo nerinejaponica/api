@@ -13,6 +13,12 @@ type Saveable[T any] interface {
 	Normalize()
 }
 
+// Validated IS A Saveable BODY THAT ALSO CHECKS ITSELF, THE RESULT HAS ONE MESSAGE PER INVALID FIELD
+type Validated[T any] interface {
+	Saveable[T]
+	Validate() map[string]string
+}
+
 // DecodeSave DECODES AND NORMALIZES THE BODY OF CREATE AND UPDATE, AND WRITES THE ERROR WHEN THE BODY IS NOT VALID JSON
 func DecodeSave[T any, P Saveable[T]](w http.ResponseWriter, r *http.Request) (T, bool) {
 	var req T
@@ -50,4 +56,57 @@ func ServeByID[T any](w http.ResponseWriter, r *http.Request, get func(context.C
 	}
 	// SUCCESS
 	JSON(w, http.StatusOK, item)
+}
+
+// ServeUpdate PARSES THE ID, DECODES AND CHECKS THE BODY, UPDATES THE ROW AND WRITES IT AS JSON, rules GIVES THE KNOWN ERRORS OF THAT BODY
+func ServeUpdate[T any, P Validated[T], R any](
+	w http.ResponseWriter,
+	r *http.Request,
+	invalid string,
+	update func(context.Context, int64, T) (R, error),
+	rules func(T) []ErrorRule,
+) {
+	// PARSE ID FROM PATH
+	id, ok := ParseID(w, r)
+	if !ok {
+		return
+	}
+
+	// DECODE AND NORMALIZE THE BODY
+	req, ok := DecodeSave[T, P](w, r)
+	if !ok {
+		return
+	}
+
+	// VALIDATE THE BODY
+	if Invalid(w, invalid, P(&req).Validate()) {
+		return
+	}
+
+	// UPDATE THE ROW
+	item, err := update(r.Context(), id, req)
+	if err != nil {
+		WriteError(w, r, err, rules(req)...)
+		return
+	}
+	// SUCCESS
+	JSON(w, http.StatusOK, item)
+}
+
+// ServeDelete PARSES THE ID OF THE PATH AND DELETES THE ROW, NOTHING IS LEFT TO RETURN
+func ServeDelete(w http.ResponseWriter, r *http.Request, del func(context.Context, int64) error, rules ...ErrorRule) {
+	// PARSE ID FROM PATH
+	id, ok := ParseID(w, r)
+	if !ok {
+		return
+	}
+
+	// DELETE THE ROW
+	err := del(r.Context(), id)
+	if err != nil {
+		WriteError(w, r, err, rules...)
+		return
+	}
+	// SUCCESS
+	w.WriteHeader(http.StatusNoContent)
 }
