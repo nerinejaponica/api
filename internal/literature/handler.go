@@ -1,12 +1,22 @@
 package literature
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/nerinejaponica/api/internal/constant"
 	"github.com/nerinejaponica/api/internal/httpx"
+)
+
+var (
+	notFoundRule = httpx.ErrorRule{
+		Err: ErrNotFound, Status: http.StatusNotFound,
+		Code: constant.CodeNotFound, Message: constant.MsgLiteratureNotFound,
+	}
+	publishedRule = httpx.ErrorRule{
+		Err: ErrPublished, Status: http.StatusConflict,
+		Code: constant.CodeLiteraturePublished, Message: constant.MsgLiteraturePublishedClient,
+	}
 )
 
 type Handler struct {
@@ -35,32 +45,14 @@ func (h *Handler) AdminRoutes() chi.Router {
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
-	// PARSE LIMIT AND CURSOR
-	page, errs := httpx.ParsePage(r)
-	if len(errs) > 0 {
-		httpx.Error(w, http.StatusBadRequest, constant.CodeInvalidQuery, constant.MsgQueryInvalid, errs)
-		return
-	}
-
-	// GET PUBLISHED LITERATURE
-	items, err := h.svc.ListPublished(r.Context(), page)
-	if err != nil {
-		httpx.InternalError(w, r, err)
-		return
-	}
-	// SUCCESS GET LITERATURE
-	httpx.JSON(w, http.StatusOK, items)
+	httpx.ServeList(w, r, h.svc.ListPublished)
 }
 
 func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
 	// GET PUBLISHED LITERATURE BY SLUG
 	item, err := h.svc.GetPublishedBySlug(r.Context(), chi.URLParam(r, "slug"))
-	switch {
-	case errors.Is(err, ErrNotFound):
-		httpx.Error(w, http.StatusNotFound, constant.CodeNotFound, constant.MsgLiteratureNotFound, nil)
-		return
-	case err != nil:
-		httpx.InternalError(w, r, err)
+	if err != nil {
+		httpx.WriteError(w, r, err, notFoundRule)
 		return
 	}
 	// SUCCESS GET LITERATURE
@@ -68,21 +60,7 @@ func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) listAdmin(w http.ResponseWriter, r *http.Request) {
-	// PARSE LIMIT AND CURSOR
-	page, errs := httpx.ParsePage(r)
-	if len(errs) > 0 {
-		httpx.Error(w, http.StatusBadRequest, constant.CodeInvalidQuery, constant.MsgQueryInvalid, errs)
-		return
-	}
-
-	// GET LITERATURE OF ALL STATUSES
-	items, err := h.svc.ListAdmin(r.Context(), page)
-	if err != nil {
-		httpx.InternalError(w, r, err)
-		return
-	}
-	// SUCCESS GET LITERATURE
-	httpx.JSON(w, http.StatusOK, items)
+	httpx.ServeList(w, r, h.svc.ListAdmin)
 }
 
 func (h *Handler) detailAdmin(w http.ResponseWriter, r *http.Request) {
@@ -94,12 +72,8 @@ func (h *Handler) detailAdmin(w http.ResponseWriter, r *http.Request) {
 
 	// GET LITERATURE BY ID, ANY STATUS
 	item, err := h.svc.GetByID(r.Context(), id)
-	switch {
-	case errors.Is(err, ErrNotFound):
-		httpx.Error(w, http.StatusNotFound, constant.CodeNotFound, constant.MsgLiteratureNotFound, nil)
-		return
-	case err != nil:
-		httpx.InternalError(w, r, err)
+	if err != nil {
+		httpx.WriteError(w, r, err, notFoundRule)
 		return
 	}
 	// SUCCESS GET LITERATURE
@@ -125,12 +99,8 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 
 	// CREATE LITERATURE
 	item, err := h.svc.Create(r.Context(), req)
-	switch {
-	case errors.Is(err, ErrSlugTaken):
-		httpx.Error(w, http.StatusConflict, constant.CodeSlugTaken, constant.MsgSlugTakenLiteratureClient, map[string]string{"slug": req.Slug})
-		return
-	case err != nil:
-		httpx.InternalError(w, r, err)
+	if err != nil {
+		httpx.WriteError(w, r, err, slugTakenRule(req.Slug))
 		return
 	}
 	// SUCCESS CREATE LITERATURE
@@ -159,18 +129,8 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 
 	// UPDATE LITERATURE
 	item, err := h.svc.Update(r.Context(), id, req)
-	switch {
-	case errors.Is(err, ErrNotFound):
-		httpx.Error(w, http.StatusNotFound, constant.CodeNotFound, constant.MsgLiteratureNotFound, nil)
-		return
-	case errors.Is(err, ErrSlugLocked):
-		httpx.Error(w, http.StatusConflict, constant.CodeSlugLocked, constant.MsgSlugLockedLiteratureClient, map[string]string{"slug": req.Slug})
-		return
-	case errors.Is(err, ErrSlugTaken):
-		httpx.Error(w, http.StatusConflict, constant.CodeSlugTaken, constant.MsgSlugTakenLiteratureClient, map[string]string{"slug": req.Slug})
-		return
-	case err != nil:
-		httpx.InternalError(w, r, err)
+	if err != nil {
+		httpx.WriteError(w, r, err, notFoundRule, slugLockedRule(req.Slug), slugTakenRule(req.Slug))
 		return
 	}
 	// SUCCESS UPDATE LITERATURE
@@ -186,19 +146,30 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 
 	// DELETE LITERATURE, A PUBLISHED ONE MUST BE UNPUBLISHED FIRST BECAUSE PUBLIC LINKS USE ITS SLUG
 	err := h.svc.Delete(r.Context(), id)
-	switch {
-	case errors.Is(err, ErrPublished):
-		httpx.Error(w, http.StatusConflict, constant.CodeLiteraturePublished, constant.MsgLiteraturePublishedClient, nil)
-		return
-	case err != nil && !errors.Is(err, ErrNotFound):
-		httpx.InternalError(w, r, err)
-		return
-	case err != nil:
-		httpx.Error(w, http.StatusNotFound, constant.CodeNotFound, constant.MsgLiteratureNotFound, nil)
+	if err != nil {
+		httpx.WriteError(w, r, err, publishedRule, notFoundRule)
 		return
 	}
 	// SUCCESS DELETE LITERATURE, NOTHING LEFT TO RETURN
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// slugTakenRule ANSWERS 409 AND SHOWS THE SLUG THAT IS ALREADY USED
+func slugTakenRule(slug string) httpx.ErrorRule {
+	return httpx.ErrorRule{
+		Err: ErrSlugTaken, Status: http.StatusConflict,
+		Code: constant.CodeSlugTaken, Message: constant.MsgSlugTakenLiteratureClient,
+		Details: map[string]string{"slug": slug},
+	}
+}
+
+// slugLockedRule ANSWERS 409 AND SHOWS THE SLUG THAT CANNOT CHANGE
+func slugLockedRule(slug string) httpx.ErrorRule {
+	return httpx.ErrorRule{
+		Err: ErrSlugLocked, Status: http.StatusConflict,
+		Code: constant.CodeSlugLocked, Message: constant.MsgSlugLockedLiteratureClient,
+		Details: map[string]string{"slug": slug},
+	}
 }
 
 // decodeSaveRequest DECODES AND NORMALIZES THE BODY OF CREATE AND UPDATE, AND WRITES THE ERROR WHEN THE BODY IS NOT VALID JSON
