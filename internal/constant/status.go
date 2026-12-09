@@ -12,3 +12,11 @@ const (
 	StatusDraft     = "draft"
 	StatusPublished = "published"
 )
+
+// KINDS OF A SOURCE, STORED IN THE kind COLUMN
+const (
+	KindAnime = "anime"
+	KindGame  = "game"
+	KindAlbum = "album"
+	KindOther = "lainnya"
+)

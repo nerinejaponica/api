@@ -10,6 +10,7 @@ const (
 	CodeSongPublished       = "song_published"
 	CodeLiteraturePublished = "literature_published"
 	CodePostPublished       = "post_published"
+	CodeTaxonomyInUse       = "taxonomy_in_use"
 	CodeNotFound            = "not_found"
 	CodeMethodNotAllowed    = "method_not_allowed"
 	CodeServerInitFailed    = "server_init_failed"

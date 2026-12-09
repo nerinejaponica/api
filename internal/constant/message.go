@@ -40,6 +40,11 @@ const (
 
 	MsgSongPublishedClient = "Lagu masih published. Ubah ke draft dulu sebelum menghapus."
 
+	MsgTaxonomyNotFound = "data tidak ditemukan"
+	MsgTaxonomyInUse    = "data masih dipakai"
+
+	MsgSourceKindInvalid = "harus anime, game, album, atau lainnya"
+
 	MsgFieldRequired    = "wajib diisi"
 	MsgSlugFormat       = "hanya huruf kecil, angka, dan tanda hubung (contoh: izayoi-lionheart)"
 	MsgInvalidStatus    = "harus draft atau published"
