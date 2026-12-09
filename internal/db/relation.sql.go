@@ -95,11 +95,11 @@ const listLiteratureTags = `-- name: ListLiteratureTags :many
 SELECT t.id, t.slug, t.name
 FROM tags t
 JOIN content_tags ct ON ct.tag_id = t.id
-WHERE ct.literature_id = $1
+WHERE ct.literature_id = $1::bigint
 ORDER BY t.name
 `
 
-func (q *Queries) ListLiteratureTags(ctx context.Context, literatureID pgtype.Int8) ([]Tag, error) {
+func (q *Queries) ListLiteratureTags(ctx context.Context, literatureID int64) ([]Tag, error) {
 	rows, err := q.db.Query(ctx, listLiteratureTags, literatureID)
 	if err != nil {
 		return nil, err
@@ -123,11 +123,11 @@ const listPostTags = `-- name: ListPostTags :many
 SELECT t.id, t.slug, t.name
 FROM tags t
 JOIN content_tags ct ON ct.tag_id = t.id
-WHERE ct.post_id = $1
+WHERE ct.post_id = $1::bigint
 ORDER BY t.name
 `
 
-func (q *Queries) ListPostTags(ctx context.Context, postID pgtype.Int8) ([]Tag, error) {
+func (q *Queries) ListPostTags(ctx context.Context, postID int64) ([]Tag, error) {
 	rows, err := q.db.Query(ctx, listPostTags, postID)
 	if err != nil {
 		return nil, err
@@ -240,6 +240,54 @@ func (q *Queries) ListSongTags(ctx context.Context, songID int64) ([]Tag, error)
 		return nil, err
 	}
 	return items, nil
+}
+
+const replaceLiteratureTags = `-- name: ReplaceLiteratureTags :one
+WITH removed_tags AS (
+    DELETE FROM content_tags
+    WHERE literature_id = $1::bigint AND tag_id <> ALL($2::bigint[])
+), added_tags AS (
+    INSERT INTO content_tags (tag_id, literature_id)
+    SELECT unnest($2::bigint[]), $1::bigint
+    ON CONFLICT DO NOTHING
+)
+SELECT id FROM literature WHERE id = $1::bigint
+`
+
+type ReplaceLiteratureTagsParams struct {
+	LiteratureID int64
+	TagIds       []int64
+}
+
+func (q *Queries) ReplaceLiteratureTags(ctx context.Context, arg ReplaceLiteratureTagsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, replaceLiteratureTags, arg.LiteratureID, arg.TagIds)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const replacePostTags = `-- name: ReplacePostTags :one
+WITH removed_tags AS (
+    DELETE FROM content_tags
+    WHERE post_id = $1::bigint AND tag_id <> ALL($2::bigint[])
+), added_tags AS (
+    INSERT INTO content_tags (tag_id, post_id)
+    SELECT unnest($2::bigint[]), $1::bigint
+    ON CONFLICT DO NOTHING
+)
+SELECT id FROM posts WHERE id = $1::bigint
+`
+
+type ReplacePostTagsParams struct {
+	PostID int64
+	TagIds []int64
+}
+
+func (q *Queries) ReplacePostTags(ctx context.Context, arg ReplacePostTagsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, replacePostTags, arg.PostID, arg.TagIds)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const replaceSongRelations = `-- name: ReplaceSongRelations :one

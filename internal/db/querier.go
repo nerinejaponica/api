@@ -6,8 +6,6 @@ package db
 
 import (
 	"context"
-
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Querier interface {
@@ -50,8 +48,8 @@ type Querier interface {
 	// Keyset: urutan id DESC (terbaru dibuat dulu), semua status; ambil page_size (limit+1) baris setelah cursor.
 	ListAdminSongs(ctx context.Context, arg ListAdminSongsParams) ([]ListAdminSongsRow, error)
 	ListArtists(ctx context.Context) ([]Artist, error)
-	ListLiteratureTags(ctx context.Context, literatureID pgtype.Int8) ([]Tag, error)
-	ListPostTags(ctx context.Context, postID pgtype.Int8) ([]Tag, error)
+	ListLiteratureTags(ctx context.Context, literatureID int64) ([]Tag, error)
+	ListPostTags(ctx context.Context, postID int64) ([]Tag, error)
 	// Keyset: urutan published_at DESC, id DESC; ambil page_size (limit+1) baris setelah cursor.
 	ListPublishedLiterature(ctx context.Context, arg ListPublishedLiteratureParams) ([]ListPublishedLiteratureRow, error)
 	// Keyset: urutan published_at DESC, id DESC; ambil page_size (limit+1) baris setelah cursor.
@@ -64,6 +62,8 @@ type Querier interface {
 	ListSongTags(ctx context.Context, songID int64) ([]Tag, error)
 	ListSources(ctx context.Context) ([]Source, error)
 	ListTags(ctx context.Context) ([]Tag, error)
+	ReplaceLiteratureTags(ctx context.Context, arg ReplaceLiteratureTagsParams) (int64, error)
+	ReplacePostTags(ctx context.Context, arg ReplacePostTagsParams) (int64, error)
 	ReplaceSongRelations(ctx context.Context, arg ReplaceSongRelationsParams) (int64, error)
 	UpdateArtist(ctx context.Context, arg UpdateArtistParams) (Artist, error)
 	UpdateLiterature(ctx context.Context, arg UpdateLiteratureParams) (Literature, error)
