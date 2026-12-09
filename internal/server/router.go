@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/nerinejaponica/api/internal/artist"
 	"github.com/nerinejaponica/api/internal/config"
 	"github.com/nerinejaponica/api/internal/constant"
 	"github.com/nerinejaponica/api/internal/db"
@@ -20,6 +21,8 @@ import (
 	"github.com/nerinejaponica/api/internal/middleware"
 	"github.com/nerinejaponica/api/internal/post"
 	"github.com/nerinejaponica/api/internal/song"
+	"github.com/nerinejaponica/api/internal/source"
+	"github.com/nerinejaponica/api/internal/tag"
 )
 
 const maxConns = 4
@@ -48,6 +51,9 @@ func New(ctx context.Context) (*Server, error) {
 	songHandler := song.NewHandler(song.NewService(queries))
 	literatureHandler := literature.NewHandler(literature.NewService(queries))
 	postHandler := post.NewHandler(post.NewService(queries))
+	artistHandler := artist.NewHandler(queries)
+	sourceHandler := source.NewHandler(queries)
+	tagHandler := tag.NewHandler(queries)
 
 	// INIT ROUTER AND GLOBAL MIDDLEWARE
 	r := chi.NewRouter()
@@ -71,6 +77,12 @@ func New(ctx context.Context) (*Server, error) {
 		r.Mount("/admin/literature", literatureHandler.AdminRoutes())
 		r.Mount("/posts", postHandler.Routes())
 		r.Mount("/admin/posts", postHandler.AdminRoutes())
+		r.Mount("/artists", artistHandler.Routes())
+		r.Mount("/admin/artists", artistHandler.AdminRoutes())
+		r.Mount("/sources", sourceHandler.Routes())
+		r.Mount("/admin/sources", sourceHandler.AdminRoutes())
+		r.Mount("/tags", tagHandler.Routes())
+		r.Mount("/admin/tags", tagHandler.AdminRoutes())
 	})
 
 	return &Server{router: r, pool: pool}, nil
