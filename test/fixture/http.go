@@ -45,5 +45,5 @@ func Decode[T any](t *testing.T, rec *httptest.ResponseRecorder) T {
 }
 
 func ForeignKeyViolation() error {
-	return &pgconn.PgError{Code: constant.PgForeignKeyViolation}
+	return &pgconn.PgError{Code: constant.PgRestrictViolation}
 }

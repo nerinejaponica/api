@@ -112,6 +112,14 @@ func TestIsForeignKeyViolation_MatchesTheDatabaseCode(t *testing.T) {
 	}
 }
 
+func TestIsForeignKeyViolation_MatchesTheRestrictCode(t *testing.T) {
+	err := errors.Join(errors.New("wrapped"), &pgconn.PgError{Code: constant.PgRestrictViolation})
+
+	if !dbx.IsForeignKeyViolation(err) {
+		t.Errorf("IsForeignKeyViolation(%v) = false, want true", err)
+	}
+}
+
 func TestIsForeignKeyViolation_OtherErrorsDoNot(t *testing.T) {
 	if dbx.IsForeignKeyViolation(&pgconn.PgError{Code: constant.PgUniqueViolation}) || dbx.IsForeignKeyViolation(errors.New("boom")) {
 		t.Errorf("IsForeignKeyViolation = true, want false for other errors")
