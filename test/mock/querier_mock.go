@@ -13,7 +13,6 @@ import (
 	context "context"
 	reflect "reflect"
 
-	pgtype "github.com/jackc/pgx/v5/pgtype"
 	db "github.com/nerinejaponica/api/internal/db"
 	gomock "go.uber.org/mock/gomock"
 )
@@ -518,7 +517,7 @@ func (mr *MockQuerierMockRecorder) ListArtists(ctx any) *gomock.Call {
 }
 
 // ListLiteratureTags mocks base method.
-func (m *MockQuerier) ListLiteratureTags(ctx context.Context, literatureID pgtype.Int8) ([]db.Tag, error) {
+func (m *MockQuerier) ListLiteratureTags(ctx context.Context, literatureID int64) ([]db.Tag, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ListLiteratureTags", ctx, literatureID)
 	ret0, _ := ret[0].([]db.Tag)
@@ -533,7 +532,7 @@ func (mr *MockQuerierMockRecorder) ListLiteratureTags(ctx, literatureID any) *go
 }
 
 // ListPostTags mocks base method.
-func (m *MockQuerier) ListPostTags(ctx context.Context, postID pgtype.Int8) ([]db.Tag, error) {
+func (m *MockQuerier) ListPostTags(ctx context.Context, postID int64) ([]db.Tag, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ListPostTags", ctx, postID)
 	ret0, _ := ret[0].([]db.Tag)
@@ -680,6 +679,36 @@ func (m *MockQuerier) ListTags(ctx context.Context) ([]db.Tag, error) {
 func (mr *MockQuerierMockRecorder) ListTags(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListTags", reflect.TypeOf((*MockQuerier)(nil).ListTags), ctx)
+}
+
+// ReplaceLiteratureTags mocks base method.
+func (m *MockQuerier) ReplaceLiteratureTags(ctx context.Context, arg db.ReplaceLiteratureTagsParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReplaceLiteratureTags", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ReplaceLiteratureTags indicates an expected call of ReplaceLiteratureTags.
+func (mr *MockQuerierMockRecorder) ReplaceLiteratureTags(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReplaceLiteratureTags", reflect.TypeOf((*MockQuerier)(nil).ReplaceLiteratureTags), ctx, arg)
+}
+
+// ReplacePostTags mocks base method.
+func (m *MockQuerier) ReplacePostTags(ctx context.Context, arg db.ReplacePostTagsParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ReplacePostTags", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ReplacePostTags indicates an expected call of ReplacePostTags.
+func (mr *MockQuerierMockRecorder) ReplacePostTags(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReplacePostTags", reflect.TypeOf((*MockQuerier)(nil).ReplacePostTags), ctx, arg)
 }
 
 // ReplaceSongRelations mocks base method.

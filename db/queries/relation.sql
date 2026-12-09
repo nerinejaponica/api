@@ -43,7 +43,7 @@ ORDER BY t.name;
 SELECT t.*
 FROM tags t
 JOIN content_tags ct ON ct.tag_id = t.id
-WHERE ct.literature_id = sqlc.arg(literature_id)
+WHERE ct.literature_id = sqlc.arg(literature_id)::bigint
 ORDER BY t.name;
 
 -- name: AddPostTag :exec
@@ -55,7 +55,7 @@ ON CONFLICT DO NOTHING;
 SELECT t.*
 FROM tags t
 JOIN content_tags ct ON ct.tag_id = t.id
-WHERE ct.post_id = sqlc.arg(post_id)
+WHERE ct.post_id = sqlc.arg(post_id)::bigint
 ORDER BY t.name;
 
 -- name: ReplaceSongRelations :one
@@ -82,3 +82,25 @@ WITH removed_artists AS (
     ON CONFLICT DO NOTHING
 )
 SELECT id FROM songs WHERE id = sqlc.arg(song_id)::bigint;
+
+-- name: ReplaceLiteratureTags :one
+WITH removed_tags AS (
+    DELETE FROM content_tags
+    WHERE literature_id = sqlc.arg(literature_id)::bigint AND tag_id <> ALL(sqlc.arg(tag_ids)::bigint[])
+), added_tags AS (
+    INSERT INTO content_tags (tag_id, literature_id)
+    SELECT unnest(sqlc.arg(tag_ids)::bigint[]), sqlc.arg(literature_id)::bigint
+    ON CONFLICT DO NOTHING
+)
+SELECT id FROM literature WHERE id = sqlc.arg(literature_id)::bigint;
+
+-- name: ReplacePostTags :one
+WITH removed_tags AS (
+    DELETE FROM content_tags
+    WHERE post_id = sqlc.arg(post_id)::bigint AND tag_id <> ALL(sqlc.arg(tag_ids)::bigint[])
+), added_tags AS (
+    INSERT INTO content_tags (tag_id, post_id)
+    SELECT unnest(sqlc.arg(tag_ids)::bigint[]), sqlc.arg(post_id)::bigint
+    ON CONFLICT DO NOTHING
+)
+SELECT id FROM posts WHERE id = sqlc.arg(post_id)::bigint;
