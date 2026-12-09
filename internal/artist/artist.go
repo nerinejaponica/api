@@ -42,7 +42,8 @@ type Response struct {
 	NameRomaji *string `json:"name_romaji"`
 }
 
-func toResponse(a db.Artist) Response {
+// ToResponse MAPS A ROW INTO ITS RESPONSE, SONGS SHOW IT NEXT TO THEIR OWN DATA
+func ToResponse(a db.Artist) Response {
 	return Response{ID: a.ID, Slug: a.Slug, NameJa: a.NameJa, NameRomaji: dbx.TextPtr(a.NameRomaji)}
 }
 
@@ -62,6 +63,6 @@ func NewHandler(q db.Querier) Handler {
 			return q.UpdateArtist(ctx, db.UpdateArtistParams{ID: id, Slug: req.Slug, NameJa: req.NameJa, NameRomaji: dbx.Text(req.NameRomaji)})
 		},
 		Delete: q.DeleteArtist,
-		Map:    toResponse,
+		Map:    ToResponse,
 	}.Catalog()
 }

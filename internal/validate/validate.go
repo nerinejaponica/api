@@ -82,3 +82,33 @@ func Status(errs map[string]string, status string) {
 		errs["status"] = constant.MsgInvalidStatus
 	}
 }
+
+// IDs ADDS AN ERROR WHEN THE LIST IS NOT SENT, HAS MORE THAN max ITEMS, OR HAS AN ID BELOW 1 OR A REPEATED ID, AN EMPTY LIST IS VALID
+func IDs(errs map[string]string, field string, ids []int64, max int) {
+	if ids == nil {
+		errs[field] = constant.MsgFieldRequired
+		return
+	}
+	if len(ids) > max {
+		errs[field] = fmt.Sprintf(constant.MsgMaxItemsFmt, max)
+		return
+	}
+	if msg := idListError(ids); msg != "" {
+		errs[field] = msg
+	}
+}
+
+// idListError RETURNS THE FIRST RULE THAT THE IDS VIOLATE
+func idListError(ids []int64) string {
+	seen := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		if id < 1 {
+			return constant.MsgIDInvalid
+		}
+		if seen[id] {
+			return constant.MsgIDDuplicate
+		}
+		seen[id] = true
+	}
+	return ""
+}

@@ -40,6 +40,10 @@ const (
 
 	MsgSongPublishedClient = "Lagu masih published. Ubah ke draft dulu sebelum menghapus."
 
+	MsgRelationsInvalid = "Relasi lagu tidak valid."
+	MsgRelationUnknown  = "Ada artist, sumber, atau tag yang tidak ditemukan."
+	MsgRelationNotFound = "relasi tidak ditemukan"
+
 	MsgTaxonomyNotFound = "data tidak ditemukan"
 	MsgTaxonomyInUse    = "data masih dipakai"
 
@@ -51,6 +55,8 @@ const (
 	MsgYearRangeFmt     = "harus antara %d dan %d"
 	MsgMustBeJSONObject = "harus berupa objek JSON"
 	MsgMaxLenFmt        = "maksimal %d karakter"
+	MsgMaxItemsFmt      = "maksimal %d item"
+	MsgIDDuplicate      = "id tidak boleh berulang"
 
 	MsgSchemaVersionRequired = "schemaVersion wajib diisi"
 	MsgSpanMin               = "span minimal 1"

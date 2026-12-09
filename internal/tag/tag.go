@@ -37,7 +37,8 @@ type Response struct {
 	Name string `json:"name"`
 }
 
-func toResponse(t db.Tag) Response {
+// ToResponse MAPS A ROW INTO ITS RESPONSE, SONGS SHOW IT NEXT TO THEIR OWN DATA
+func ToResponse(t db.Tag) Response {
 	return Response{ID: t.ID, Slug: t.Slug, Name: t.Name}
 }
 
@@ -57,6 +58,6 @@ func NewHandler(q db.Querier) Handler {
 			return q.UpdateTag(ctx, db.UpdateTagParams{ID: id, Slug: req.Slug, Name: req.Name})
 		},
 		Delete: q.DeleteTag,
-		Map:    toResponse,
+		Map:    ToResponse,
 	}.Catalog()
 }
