@@ -58,7 +58,7 @@ JOIN content_tags ct ON ct.tag_id = t.id
 WHERE ct.post_id = sqlc.arg(post_id)
 ORDER BY t.name;
 
--- name: ReplaceSongRelations :exec
+-- name: ReplaceSongRelations :one
 WITH removed_artists AS (
     DELETE FROM song_artists
     WHERE song_id = sqlc.arg(song_id)::bigint AND artist_id <> ALL(sqlc.arg(artist_ids)::bigint[])
@@ -81,4 +81,4 @@ WITH removed_artists AS (
     SELECT unnest(sqlc.arg(tag_ids)::bigint[]), sqlc.arg(song_id)::bigint
     ON CONFLICT DO NOTHING
 )
-SELECT 1;
+SELECT id FROM songs WHERE id = sqlc.arg(song_id)::bigint;

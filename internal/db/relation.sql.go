@@ -242,7 +242,7 @@ func (q *Queries) ListSongTags(ctx context.Context, songID int64) ([]Tag, error)
 	return items, nil
 }
 
-const replaceSongRelations = `-- name: ReplaceSongRelations :exec
+const replaceSongRelations = `-- name: ReplaceSongRelations :one
 WITH removed_artists AS (
     DELETE FROM song_artists
     WHERE song_id = $1::bigint AND artist_id <> ALL($2::bigint[])
@@ -265,7 +265,7 @@ WITH removed_artists AS (
     SELECT unnest($4::bigint[]), $1::bigint
     ON CONFLICT DO NOTHING
 )
-SELECT 1
+SELECT id FROM songs WHERE id = $1::bigint
 `
 
 type ReplaceSongRelationsParams struct {
@@ -275,12 +275,14 @@ type ReplaceSongRelationsParams struct {
 	TagIds    []int64
 }
 
-func (q *Queries) ReplaceSongRelations(ctx context.Context, arg ReplaceSongRelationsParams) error {
-	_, err := q.db.Exec(ctx, replaceSongRelations,
+func (q *Queries) ReplaceSongRelations(ctx context.Context, arg ReplaceSongRelationsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, replaceSongRelations,
 		arg.SongID,
 		arg.ArtistIds,
 		arg.SourceIds,
 		arg.TagIds,
 	)
-	return err
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }

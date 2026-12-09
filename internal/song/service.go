@@ -157,8 +157,8 @@ func (s *Service) UpdateLyrics(ctx context.Context, id int64, req LyricsRequest)
 
 // UpdateRelations REPLACES THE ARTISTS, SOURCES AND TAGS OF A SONG, EACH LIST IS THE FULL SET THE SONG ENDS WITH
 func (s *Service) UpdateRelations(ctx context.Context, id int64, req RelationsRequest) (RelationsResponse, error) {
-	// REPLACE ALL THREE SETS IN ONE STATEMENT, SO A FAILURE LEAVES THE SONG AS IT WAS
-	err := s.q.ReplaceSongRelations(ctx, db.ReplaceSongRelationsParams{
+	// REPLACE ALL THREE SETS IN ONE STATEMENT, SO A FAILURE LEAVES THE SONG AS IT WAS, THE STATEMENT ENDS BY READING THE SONG, SO A MISSING SONG IS KNOWN EVEN WHEN NO LIST ADDS A ROW
+	_, err := s.q.ReplaceSongRelations(ctx, db.ReplaceSongRelationsParams{
 		SongID:    id,
 		ArtistIds: req.ArtistIDs,
 		SourceIds: req.SourceIDs,
@@ -168,8 +168,9 @@ func (s *Service) UpdateRelations(ctx context.Context, id int64, req RelationsRe
 	if dbx.IsForeignKeyViolation(err) {
 		return RelationsResponse{}, s.missingRelation(ctx, id)
 	}
+	err = dbx.Found("replace song relations", err, ErrNotFound)
 	if err != nil {
-		return RelationsResponse{}, fmt.Errorf("replace song relations: %w", err)
+		return RelationsResponse{}, err
 	}
 	return s.relations(ctx, id)
 }
