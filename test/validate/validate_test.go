@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nerinejaponica/api/internal/constant"
 	"github.com/nerinejaponica/api/internal/validate"
 )
 
@@ -134,5 +135,67 @@ func TestStatus_OtherValuesAddErrorForStatusField(t *testing.T) {
 		if errs["status"] == "" {
 			t.Errorf("%q: errs = %v, want an error for status", status, errs)
 		}
+	}
+}
+
+func TestIDs_NotSentIsRequired(t *testing.T) {
+	errs := map[string]string{}
+
+	validate.IDs(errs, "tag_ids", nil, 5)
+
+	if errs["tag_ids"] != constant.MsgFieldRequired {
+		t.Errorf("errs = %v, want required", errs)
+	}
+}
+
+func TestIDs_EmptyListIsValid(t *testing.T) {
+	errs := map[string]string{}
+
+	validate.IDs(errs, "tag_ids", []int64{}, 5)
+
+	if len(errs) != 0 {
+		t.Errorf("errs = %v, want none", errs)
+	}
+}
+
+func TestIDs_ValidListAddsNoError(t *testing.T) {
+	errs := map[string]string{}
+
+	validate.IDs(errs, "tag_ids", []int64{3, 1, 2}, 3)
+
+	if len(errs) != 0 {
+		t.Errorf("errs = %v, want none", errs)
+	}
+}
+
+func TestIDs_TooManyItemsAreRejected(t *testing.T) {
+	errs := map[string]string{}
+
+	validate.IDs(errs, "tag_ids", []int64{1, 2, 3}, 2)
+
+	if errs["tag_ids"] != "maksimal 2 item" {
+		t.Errorf("errs = %v, want max items", errs)
+	}
+}
+
+func TestIDs_IDBelowOneIsRejected(t *testing.T) {
+	for _, id := range []int64{0, -4} {
+		errs := map[string]string{}
+
+		validate.IDs(errs, "tag_ids", []int64{1, id}, 5)
+
+		if errs["tag_ids"] != constant.MsgIDInvalid {
+			t.Errorf("id %d: errs = %v, want invalid id", id, errs)
+		}
+	}
+}
+
+func TestIDs_RepeatedIDIsRejected(t *testing.T) {
+	errs := map[string]string{}
+
+	validate.IDs(errs, "tag_ids", []int64{4, 2, 4}, 5)
+
+	if errs["tag_ids"] != constant.MsgIDDuplicate {
+		t.Errorf("errs = %v, want duplicate id", errs)
 	}
 }

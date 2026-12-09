@@ -3,6 +3,7 @@ package dbx_test
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -98,5 +99,21 @@ func TestIsUniqueViolation_FalseForOtherCode(t *testing.T) {
 func TestIsUniqueViolation_FalseForPlainErrorAndNil(t *testing.T) {
 	if dbx.IsUniqueViolation(errors.New("connection lost")) || dbx.IsUniqueViolation(nil) {
 		t.Error("want false for a plain error and for nil")
+	}
+}
+
+func TestMapAll_MapsEveryRowInOrder(t *testing.T) {
+	got := dbx.MapAll([]int{1, 2, 3}, func(n int) string { return strings.Repeat("x", n) })
+
+	if len(got) != 3 || got[0] != "x" || got[1] != "xx" || got[2] != "xxx" {
+		t.Errorf("got %v, want x, xx, xxx", got)
+	}
+}
+
+func TestMapAll_NoRowsIsEmptyNotNil(t *testing.T) {
+	got := dbx.MapAll([]int(nil), func(n int) int { return n })
+
+	if got == nil || len(got) != 0 {
+		t.Errorf("got %#v, want an empty non-nil slice", got)
 	}
 }
