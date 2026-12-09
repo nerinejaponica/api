@@ -103,3 +103,12 @@ func Keyset(page httpx.Page) (size int32, publishedAt *time.Time, id pgtype.Int8
 	}
 	return size, publishedAt, id
 }
+
+// MapAll MAPS EVERY ROW INTO ITS RESPONSE, THE RESULT IS NEVER nil SO IT BECOMES [] AND NOT null IN JSON
+func MapAll[Row, R any](rows []Row, toItem func(Row) R) []R {
+	items := make([]R, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, toItem(row))
+	}
+	return items
+}

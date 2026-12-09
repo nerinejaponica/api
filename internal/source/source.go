@@ -62,7 +62,8 @@ type Response struct {
 	Kind       string  `json:"kind"`
 }
 
-func toResponse(s db.Source) Response {
+// ToResponse MAPS A ROW INTO ITS RESPONSE, SONGS SHOW IT NEXT TO THEIR OWN DATA
+func ToResponse(s db.Source) Response {
 	return Response{ID: s.ID, Slug: s.Slug, NameJa: s.NameJa, NameRomaji: dbx.TextPtr(s.NameRomaji), Kind: s.Kind}
 }
 
@@ -83,6 +84,6 @@ func NewHandler(q db.Querier) Handler {
 			return q.UpdateSource(ctx, db.UpdateSourceParams{ID: id, Slug: req.Slug, NameJa: req.NameJa, NameRomaji: dbx.Text(req.NameRomaji), Kind: req.Kind})
 		},
 		Delete: q.DeleteSource,
-		Map:    toResponse,
+		Map:    ToResponse,
 	}.Catalog()
 }
