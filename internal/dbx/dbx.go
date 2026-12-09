@@ -51,10 +51,13 @@ func IsUniqueViolation(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == constant.PgUniqueViolation
 }
 
-// IsForeignKeyViolation TELLS IF THE DATABASE REFUSED A DELETE BECAUSE OTHER ROWS STILL POINT TO THE ROW
+// IsForeignKeyViolation TELLS IF THE DATABASE REFUSED A DELETE BECAUSE OTHER ROWS STILL POINT TO THE ROW, RESTRICT AND OTHER ACTIONS USE DIFFERENT CODES
 func IsForeignKeyViolation(err error) bool {
 	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == constant.PgForeignKeyViolation
+	if !errors.As(err, &pgErr) {
+		return false
+	}
+	return pgErr.Code == constant.PgForeignKeyViolation || pgErr.Code == constant.PgRestrictViolation
 }
 
 // Found TURNS THE ERROR OF A SINGLE ROW QUERY INTO notFound WHEN NO ROW MATCHED, op NAMES THE QUERY IN OTHER ERRORS

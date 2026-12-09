@@ -4,4 +4,5 @@ package constant
 const (
 	PgUniqueViolation     = "23505"
 	PgForeignKeyViolation = "23503"
+	PgRestrictViolation   = "23001"
 )
