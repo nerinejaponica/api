@@ -683,11 +683,12 @@ func (mr *MockQuerierMockRecorder) ListTags(ctx any) *gomock.Call {
 }
 
 // ReplaceSongRelations mocks base method.
-func (m *MockQuerier) ReplaceSongRelations(ctx context.Context, arg db.ReplaceSongRelationsParams) error {
+func (m *MockQuerier) ReplaceSongRelations(ctx context.Context, arg db.ReplaceSongRelationsParams) (int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ReplaceSongRelations", ctx, arg)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // ReplaceSongRelations indicates an expected call of ReplaceSongRelations.

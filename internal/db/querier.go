@@ -64,7 +64,7 @@ type Querier interface {
 	ListSongTags(ctx context.Context, songID int64) ([]Tag, error)
 	ListSources(ctx context.Context) ([]Source, error)
 	ListTags(ctx context.Context) ([]Tag, error)
-	ReplaceSongRelations(ctx context.Context, arg ReplaceSongRelationsParams) error
+	ReplaceSongRelations(ctx context.Context, arg ReplaceSongRelationsParams) (int64, error)
 	UpdateArtist(ctx context.Context, arg UpdateArtistParams) (Artist, error)
 	UpdateLiterature(ctx context.Context, arg UpdateLiteratureParams) (Literature, error)
 	UpdatePost(ctx context.Context, arg UpdatePostParams) (Post, error)

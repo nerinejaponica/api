@@ -25,7 +25,7 @@ func expectRelationLists(querier *mock.MockQuerier, id int64) {
 
 func TestHandlerUpdateRelations_ReturnsTheRelationsAfterTheChange(t *testing.T) {
 	h, querier := newAdminHandler(t)
-	querier.EXPECT().ReplaceSongRelations(gomock.Any(), gomock.Any()).Return(nil)
+	querier.EXPECT().ReplaceSongRelations(gomock.Any(), gomock.Any()).Return(int64(7), nil)
 	expectRelationLists(querier, 5)
 
 	rec := fixture.Send(h, http.MethodPut, "/5/relations", validRelationsBody)
@@ -43,7 +43,7 @@ func TestHandlerUpdateRelations_EmptyListsClearTheRelations(t *testing.T) {
 	h, querier := newAdminHandler(t)
 	querier.EXPECT().ReplaceSongRelations(gomock.Any(), db.ReplaceSongRelationsParams{
 		SongID: 5, ArtistIds: []int64{}, SourceIds: []int64{}, TagIds: []int64{},
-	}).Return(nil)
+	}).Return(int64(5), nil)
 	querier.EXPECT().ListSongArtists(gomock.Any(), int64(5)).Return(nil, nil)
 	querier.EXPECT().ListSongSources(gomock.Any(), int64(5)).Return(nil, nil)
 	querier.EXPECT().ListSongTags(gomock.Any(), int64(5)).Return(nil, nil)
@@ -118,7 +118,7 @@ func TestHandlerUpdateRelations_InvalidPathIDIsBadRequest(t *testing.T) {
 
 func TestHandlerUpdateRelations_UnknownSongIsNotFound(t *testing.T) {
 	h, querier := newAdminHandler(t)
-	querier.EXPECT().ReplaceSongRelations(gomock.Any(), gomock.Any()).Return(fixture.ForeignKeyViolation())
+	querier.EXPECT().ReplaceSongRelations(gomock.Any(), gomock.Any()).Return(int64(0), fixture.ForeignKeyViolation())
 	querier.EXPECT().GetSongByID(gomock.Any(), int64(5)).Return(db.Song{}, pgx.ErrNoRows)
 
 	rec := fixture.Send(h, http.MethodPut, "/5/relations", validRelationsBody)
@@ -128,9 +128,20 @@ func TestHandlerUpdateRelations_UnknownSongIsNotFound(t *testing.T) {
 	}
 }
 
+func TestHandlerUpdateRelations_UnknownSongWithEmptyListsIsNotFound(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	querier.EXPECT().ReplaceSongRelations(gomock.Any(), gomock.Any()).Return(int64(0), pgx.ErrNoRows)
+
+	rec := fixture.Send(h, http.MethodPut, "/999999/relations", `{"artist_ids":[],"source_ids":[],"tag_ids":[]}`)
+
+	if rec.Code != http.StatusNotFound || fixture.DecodeError(t, rec).Error.Code != constant.CodeNotFound {
+		t.Errorf("status = %d, body = %s, want 404 not_found", rec.Code, rec.Body.String())
+	}
+}
+
 func TestHandlerUpdateRelations_UnknownIDIsUnprocessable(t *testing.T) {
 	h, querier := newAdminHandler(t)
-	querier.EXPECT().ReplaceSongRelations(gomock.Any(), gomock.Any()).Return(fixture.ForeignKeyViolation())
+	querier.EXPECT().ReplaceSongRelations(gomock.Any(), gomock.Any()).Return(int64(0), fixture.ForeignKeyViolation())
 	querier.EXPECT().GetSongByID(gomock.Any(), int64(5)).Return(db.Song{ID: 5}, nil)
 
 	rec := fixture.Send(h, http.MethodPut, "/5/relations", validRelationsBody)
