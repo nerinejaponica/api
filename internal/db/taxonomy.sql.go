@@ -84,6 +84,42 @@ func (q *Queries) CreateTag(ctx context.Context, arg CreateTagParams) (Tag, erro
 	return i, err
 }
 
+const deleteArtist = `-- name: DeleteArtist :execrows
+DELETE FROM artists WHERE id = $1
+`
+
+func (q *Queries) DeleteArtist(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteArtist, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteSource = `-- name: DeleteSource :execrows
+DELETE FROM sources WHERE id = $1
+`
+
+func (q *Queries) DeleteSource(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSource, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteTag = `-- name: DeleteTag :execrows
+DELETE FROM tags WHERE id = $1
+`
+
+func (q *Queries) DeleteTag(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteTag, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getArtistBySlug = `-- name: GetArtistBySlug :one
 SELECT id, slug, name_ja, name_romaji FROM artists WHERE slug = $1
 `
@@ -209,4 +245,89 @@ func (q *Queries) ListTags(ctx context.Context) ([]Tag, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateArtist = `-- name: UpdateArtist :one
+UPDATE artists
+SET slug = $1, name_ja = $2, name_romaji = $3
+WHERE id = $4
+RETURNING id, slug, name_ja, name_romaji
+`
+
+type UpdateArtistParams struct {
+	Slug       string
+	NameJa     string
+	NameRomaji pgtype.Text
+	ID         int64
+}
+
+func (q *Queries) UpdateArtist(ctx context.Context, arg UpdateArtistParams) (Artist, error) {
+	row := q.db.QueryRow(ctx, updateArtist,
+		arg.Slug,
+		arg.NameJa,
+		arg.NameRomaji,
+		arg.ID,
+	)
+	var i Artist
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.NameJa,
+		&i.NameRomaji,
+	)
+	return i, err
+}
+
+const updateSource = `-- name: UpdateSource :one
+UPDATE sources
+SET slug = $1, name_ja = $2, name_romaji = $3, kind = $4
+WHERE id = $5
+RETURNING id, slug, name_ja, name_romaji, kind
+`
+
+type UpdateSourceParams struct {
+	Slug       string
+	NameJa     string
+	NameRomaji pgtype.Text
+	Kind       string
+	ID         int64
+}
+
+func (q *Queries) UpdateSource(ctx context.Context, arg UpdateSourceParams) (Source, error) {
+	row := q.db.QueryRow(ctx, updateSource,
+		arg.Slug,
+		arg.NameJa,
+		arg.NameRomaji,
+		arg.Kind,
+		arg.ID,
+	)
+	var i Source
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.NameJa,
+		&i.NameRomaji,
+		&i.Kind,
+	)
+	return i, err
+}
+
+const updateTag = `-- name: UpdateTag :one
+UPDATE tags
+SET slug = $1, name = $2
+WHERE id = $3
+RETURNING id, slug, name
+`
+
+type UpdateTagParams struct {
+	Slug string
+	Name string
+	ID   int64
+}
+
+func (q *Queries) UpdateTag(ctx context.Context, arg UpdateTagParams) (Tag, error) {
+	row := q.db.QueryRow(ctx, updateTag, arg.Slug, arg.Name, arg.ID)
+	var i Tag
+	err := row.Scan(&i.ID, &i.Slug, &i.Name)
+	return i, err
 }
