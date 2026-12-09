@@ -44,6 +44,10 @@ const (
 	MsgRelationUnknown  = "Ada artist, sumber, atau tag yang tidak ditemukan."
 	MsgRelationNotFound = "relasi tidak ditemukan"
 
+	MsgTagsInvalid      = "Tag tidak valid."
+	MsgTagUnknown       = "tag tidak ditemukan"
+	MsgTagUnknownClient = "Ada tag yang tidak ditemukan."
+
 	MsgTaxonomyNotFound = "data tidak ditemukan"
 	MsgTaxonomyInUse    = "data masih dipakai"
 
