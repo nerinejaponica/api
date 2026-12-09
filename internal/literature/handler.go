@@ -19,7 +19,7 @@ func (h *Handler) Routes() chi.Router {
 }
 
 func (h *Handler) AdminRoutes() chi.Router {
-	return httpx.Admin[SaveRequest, *SaveRequest, Response, DetailResponse, DetailResponse]{
+	r := httpx.Admin[SaveRequest, *SaveRequest, Response, DetailResponse, DetailResponse]{
 		Invalid:   constant.MsgLiteratureInvalid,
 		Slug:      func(req SaveRequest) string { return req.Slug },
 		Default:   (*SaveRequest).DefaultStatus,
@@ -33,4 +33,6 @@ func (h *Handler) AdminRoutes() chi.Router {
 		Taken:     httpx.Conflict(ErrSlugTaken, constant.CodeSlugTaken, constant.MsgSlugTakenLiteratureClient),
 		Locked:    httpx.Conflict(ErrSlugLocked, constant.CodeSlugLocked, constant.MsgSlugLockedLiteratureClient),
 	}.Routes()
+	r.Put("/{id}/tags", h.svc.Tags.Handler())
+	return r
 }
