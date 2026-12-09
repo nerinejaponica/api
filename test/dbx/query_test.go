@@ -7,25 +7,23 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/nerinejaponica/api/internal/constant"
 	"github.com/nerinejaponica/api/internal/dbx"
 	"github.com/nerinejaponica/api/internal/httpx"
-)
-
-var (
-	errMissing = errors.New("missing")
-	errTaken   = errors.New("taken")
+	"github.com/nerinejaponica/api/test/fixture"
 )
 
 func TestFound_NoErrorIsNil(t *testing.T) {
-	if err := dbx.Found("get song", nil, errMissing); err != nil {
+	if err := dbx.Found("get song", nil, fixture.ErrMissing); err != nil {
 		t.Errorf("err = %v, want nil", err)
 	}
 }
 
 func TestFound_NoRowsIsNotFound(t *testing.T) {
-	err := dbx.Found("get song", pgx.ErrNoRows, errMissing)
+	err := dbx.Found("get song", pgx.ErrNoRows, fixture.ErrMissing)
 
-	if !errors.Is(err, errMissing) {
+	if !errors.Is(err, fixture.ErrMissing) {
 		t.Errorf("err = %v, want not found", err)
 	}
 }
@@ -33,7 +31,7 @@ func TestFound_NoRowsIsNotFound(t *testing.T) {
 func TestFound_OtherErrorIsWrappedWithOperation(t *testing.T) {
 	boom := errors.New("boom")
 
-	err := dbx.Found("get song", boom, errMissing)
+	err := dbx.Found("get song", boom, fixture.ErrMissing)
 
 	if !errors.Is(err, boom) || err.Error() != "get song: boom" {
 		t.Errorf("err = %v, want get song: boom", err)
@@ -49,23 +47,23 @@ func TestFound_NoRowsWithoutNotFoundErrorIsKept(t *testing.T) {
 }
 
 func TestSaved_NoErrorIsNil(t *testing.T) {
-	if err := dbx.Saved("create song", nil, errMissing, errTaken); err != nil {
+	if err := dbx.Saved("create song", nil, fixture.ErrMissing, fixture.ErrTaken); err != nil {
 		t.Errorf("err = %v, want nil", err)
 	}
 }
 
 func TestSaved_UniqueViolationIsTaken(t *testing.T) {
-	err := dbx.Saved("create song", &pgconn.PgError{Code: "23505"}, errMissing, errTaken)
+	err := dbx.Saved("create song", &pgconn.PgError{Code: constant.PgUniqueViolation}, fixture.ErrMissing, fixture.ErrTaken)
 
-	if !errors.Is(err, errTaken) {
+	if !errors.Is(err, fixture.ErrTaken) {
 		t.Errorf("err = %v, want taken", err)
 	}
 }
 
 func TestSaved_NoRowsIsNotFound(t *testing.T) {
-	err := dbx.Saved("update song", pgx.ErrNoRows, errMissing, errTaken)
+	err := dbx.Saved("update song", pgx.ErrNoRows, fixture.ErrMissing, fixture.ErrTaken)
 
-	if !errors.Is(err, errMissing) {
+	if !errors.Is(err, fixture.ErrMissing) {
 		t.Errorf("err = %v, want not found", err)
 	}
 }
@@ -73,7 +71,7 @@ func TestSaved_NoRowsIsNotFound(t *testing.T) {
 func TestSaved_OtherErrorIsWrappedWithOperation(t *testing.T) {
 	boom := errors.New("boom")
 
-	err := dbx.Saved("update song", boom, errMissing, errTaken)
+	err := dbx.Saved("update song", boom, fixture.ErrMissing, fixture.ErrTaken)
 
 	if !errors.Is(err, boom) || err.Error() != "update song: boom" {
 		t.Errorf("err = %v, want update song: boom", err)
@@ -103,5 +101,53 @@ func TestKeyset_DraftCursorHasNoPublishedTime(t *testing.T) {
 
 	if publishedAt != nil || !id.Valid || id.Int64 != 3 {
 		t.Errorf("got %v, %+v, want nil time and id 3", publishedAt, id)
+	}
+}
+
+func TestIsForeignKeyViolation_MatchesTheDatabaseCode(t *testing.T) {
+	err := errors.Join(errors.New("wrapped"), &pgconn.PgError{Code: constant.PgForeignKeyViolation})
+
+	if !dbx.IsForeignKeyViolation(err) {
+		t.Errorf("IsForeignKeyViolation(%v) = false, want true", err)
+	}
+}
+
+func TestIsForeignKeyViolation_OtherErrorsDoNot(t *testing.T) {
+	if dbx.IsForeignKeyViolation(&pgconn.PgError{Code: constant.PgUniqueViolation}) || dbx.IsForeignKeyViolation(errors.New("boom")) {
+		t.Errorf("IsForeignKeyViolation = true, want false for other errors")
+	}
+}
+
+func TestRemoved_OneRowDeletedIsNil(t *testing.T) {
+	err := dbx.Removed("delete tag", 1, nil, fixture.ErrMissing, fixture.ErrTaken)
+
+	if err != nil {
+		t.Errorf("err = %v, want nil", err)
+	}
+}
+
+func TestRemoved_NoRowDeletedIsNotFound(t *testing.T) {
+	err := dbx.Removed("delete tag", 0, nil, fixture.ErrMissing, fixture.ErrTaken)
+
+	if !errors.Is(err, fixture.ErrMissing) {
+		t.Errorf("err = %v, want not found", err)
+	}
+}
+
+func TestRemoved_ForeignKeyViolationIsInUse(t *testing.T) {
+	err := dbx.Removed("delete tag", 0, &pgconn.PgError{Code: constant.PgForeignKeyViolation}, fixture.ErrMissing, fixture.ErrTaken)
+
+	if !errors.Is(err, fixture.ErrTaken) {
+		t.Errorf("err = %v, want in use", err)
+	}
+}
+
+func TestRemoved_OtherErrorIsWrappedWithTheOperation(t *testing.T) {
+	cause := errors.New("connection lost")
+
+	err := dbx.Removed("delete tag", 0, cause, fixture.ErrMissing, fixture.ErrTaken)
+
+	if !errors.Is(err, cause) || errors.Is(err, fixture.ErrMissing) || errors.Is(err, fixture.ErrTaken) || err.Error() != "delete tag: connection lost" {
+		t.Errorf("err = %v, want the cause wrapped with delete tag", err)
 	}
 }

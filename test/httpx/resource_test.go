@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/nerinejaponica/api/internal/httpx"
+	"github.com/nerinejaponica/api/test/fixture"
 )
 
 var (
@@ -17,9 +18,9 @@ var (
 )
 
 func TestNotFound_AnswersFourOhFourWithTheCode(t *testing.T) {
-	rule := httpx.NotFound(errMissing, "Lagu tidak ditemukan.")
+	rule := httpx.NotFound(fixture.ErrMissing, "Lagu tidak ditemukan.")
 
-	if rule.Err != errMissing || rule.Status != http.StatusNotFound || rule.Code != "not_found" || rule.Message != "Lagu tidak ditemukan." {
+	if rule.Err != fixture.ErrMissing || rule.Status != http.StatusNotFound || rule.Code != "not_found" || rule.Message != "Lagu tidak ditemukan." {
 		t.Errorf("rule = %+v, want a 404 not_found rule", rule)
 	}
 }
@@ -37,7 +38,7 @@ func publicRouter(bySlug func(context.Context, string) (item, error)) http.Handl
 	list := func(context.Context, httpx.Page) (httpx.ListResponse[item], error) {
 		return httpx.ListResponse[item]{Data: []item{{ID: 1}}}, nil
 	}
-	return httpx.PublicRoutes(list, bySlug, httpx.NotFound(errMissing, "tidak ada"))
+	return httpx.PublicRoutes(list, bySlug, httpx.NotFound(fixture.ErrMissing, "tidak ada"))
 }
 
 // send SENDS ONE REQUEST WITH AN OPTIONAL JSON BODY AND RETURNS THE RECORDED RESPONSE
@@ -72,7 +73,7 @@ func TestPublicRoutes_DetailPassesTheSlug(t *testing.T) {
 }
 
 func TestPublicRoutes_UnknownSlugIsNotFound(t *testing.T) {
-	h := publicRouter(func(context.Context, string) (item, error) { return item{}, errMissing })
+	h := publicRouter(func(context.Context, string) (item, error) { return item{}, fixture.ErrMissing })
 
 	rec := send(h, http.MethodGet, "/nope", "")
 
@@ -107,9 +108,9 @@ func adminRouter(err error) http.Handler {
 		Invalid:   "Data tidak valid.",
 		Default:   fillName,
 		Slug:      func(b checkedBody) string { return b.Name },
-		NotFound:  httpx.NotFound(errMissing, "tidak ada"),
+		NotFound:  httpx.NotFound(fixture.ErrMissing, "tidak ada"),
 		Published: httpx.Conflict(errPublished, "published", "masih published"),
-		Taken:     httpx.Conflict(errTaken, "slug_taken", "dipakai"),
+		Taken:     httpx.Conflict(fixture.ErrTaken, "slug_taken", "dipakai"),
 		Locked:    httpx.Conflict(errLocked, "slug_locked", "terkunci"),
 		List: func(context.Context, httpx.Page) (httpx.ListResponse[item], error) {
 			return httpx.ListResponse[item]{Data: []item{{ID: 1}}}, err
@@ -162,7 +163,7 @@ func TestAdminRoutes_UpdateDoesNotFillTheDefault(t *testing.T) {
 }
 
 func TestAdminRoutes_CreateConflictShowsTheSlug(t *testing.T) {
-	h := adminRouter(errTaken)
+	h := adminRouter(fixture.ErrTaken)
 
 	rec := send(h, http.MethodPost, "/", `{"name":"belajar-keigo"}`)
 
@@ -172,7 +173,7 @@ func TestAdminRoutes_CreateConflictShowsTheSlug(t *testing.T) {
 }
 
 func TestAdminRoutes_UpdateKnownErrorsUseTheirRules(t *testing.T) {
-	cases := map[error]string{errMissing: "not_found", errLocked: "slug_locked", errTaken: "slug_taken"}
+	cases := map[error]string{fixture.ErrMissing: "not_found", errLocked: "slug_locked", fixture.ErrTaken: "slug_taken"}
 
 	for err, code := range cases {
 		rec := send(adminRouter(err), http.MethodPut, "/5", `{"name":"belajar-keigo"}`)
@@ -183,7 +184,7 @@ func TestAdminRoutes_UpdateKnownErrorsUseTheirRules(t *testing.T) {
 }
 
 func TestAdminRoutes_DeleteKnownErrorsUseTheirRules(t *testing.T) {
-	cases := map[error]int{errPublished: http.StatusConflict, errMissing: http.StatusNotFound}
+	cases := map[error]int{errPublished: http.StatusConflict, fixture.ErrMissing: http.StatusNotFound}
 
 	for err, want := range cases {
 		if rec := send(adminRouter(err), http.MethodDelete, "/5", ""); rec.Code != want {
