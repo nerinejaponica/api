@@ -8,7 +8,10 @@ import (
 	"github.com/nerinejaponica/api/internal/httpx"
 )
 
-var notFoundRule = httpx.NotFound(ErrNotFound, constant.MsgSongNotFound)
+var (
+	notFoundRule        = httpx.NotFound(ErrNotFound, constant.MsgSongNotFound)
+	unknownRelationRule = httpx.ErrorRule{Err: ErrUnknownRelation, Status: http.StatusUnprocessableEntity, Code: constant.CodeValidationFailed, Message: constant.MsgRelationUnknown}
+)
 
 type Handler struct {
 	svc *Service
@@ -38,7 +41,14 @@ func (h *Handler) AdminRoutes() chi.Router {
 		Invalid:   constant.MsgSongInvalid,
 	}.Routes()
 	r.Put("/{id}/lyrics", h.updateLyrics)
+	r.Put("/{id}/relations", h.updateRelations)
 	return r
+}
+
+func (h *Handler) updateRelations(w http.ResponseWriter, r *http.Request) {
+	httpx.ServeUpdate[RelationsRequest](w, r, constant.MsgRelationsInvalid, h.svc.UpdateRelations, func(RelationsRequest) []httpx.ErrorRule {
+		return []httpx.ErrorRule{notFoundRule, unknownRelationRule}
+	})
 }
 
 func (h *Handler) updateLyrics(w http.ResponseWriter, r *http.Request) {

@@ -7,11 +7,14 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/nerinejaponica/api/internal/artist"
 	"github.com/nerinejaponica/api/internal/constant"
 	"github.com/nerinejaponica/api/internal/db"
 	"github.com/nerinejaponica/api/internal/dbx"
 	"github.com/nerinejaponica/api/internal/httpx"
 	"github.com/nerinejaponica/api/internal/publish"
+	"github.com/nerinejaponica/api/internal/source"
+	"github.com/nerinejaponica/api/internal/tag"
 )
 
 var (
@@ -19,6 +22,8 @@ var (
 	ErrSlugLocked = errors.New(constant.MsgSlugLocked)
 	ErrNotFound   = errors.New(constant.MsgSongNotFound)
 	ErrPublished  = errors.New(constant.MsgSongPublished)
+
+	ErrUnknownRelation = errors.New(constant.MsgRelationNotFound)
 )
 
 type Service struct {
@@ -148,6 +153,56 @@ func (s *Service) UpdateLyrics(ctx context.Context, id int64, req LyricsRequest)
 		return LyricsResponse{}, err
 	}
 	return toLyricsResponse(row), nil
+}
+
+// UpdateRelations REPLACES THE ARTISTS, SOURCES AND TAGS OF A SONG, EACH LIST IS THE FULL SET THE SONG ENDS WITH
+func (s *Service) UpdateRelations(ctx context.Context, id int64, req RelationsRequest) (RelationsResponse, error) {
+	// REPLACE ALL THREE SETS IN ONE STATEMENT, SO A FAILURE LEAVES THE SONG AS IT WAS
+	err := s.q.ReplaceSongRelations(ctx, db.ReplaceSongRelationsParams{
+		SongID:    id,
+		ArtistIds: req.ArtistIDs,
+		SourceIds: req.SourceIDs,
+		TagIds:    req.TagIDs,
+	})
+	// A REFUSED ROW MEANS THE SONG OR ONE OF THE IDS DOES NOT EXIST, THE SONG DECIDES WHICH
+	if dbx.IsForeignKeyViolation(err) {
+		return RelationsResponse{}, s.missingRelation(ctx, id)
+	}
+	if err != nil {
+		return RelationsResponse{}, fmt.Errorf("replace song relations: %w", err)
+	}
+	return s.relations(ctx, id)
+}
+
+// missingRelation RETURNS ErrNotFound WHEN THE SONG DOES NOT EXIST, AND ErrUnknownRelation WHEN IT IS ONE OF THE IDS
+func (s *Service) missingRelation(ctx context.Context, id int64) error {
+	_, err := s.q.GetSongByID(ctx, id)
+	err = dbx.Found("get song for relations", err, ErrNotFound)
+	if err != nil {
+		return err
+	}
+	return ErrUnknownRelation
+}
+
+// relations READS THE ARTISTS, SOURCES AND TAGS OF A SONG
+func (s *Service) relations(ctx context.Context, id int64) (RelationsResponse, error) {
+	artists, err := s.q.ListSongArtists(ctx, id)
+	if err != nil {
+		return RelationsResponse{}, fmt.Errorf("list song artists: %w", err)
+	}
+	sources, err := s.q.ListSongSources(ctx, id)
+	if err != nil {
+		return RelationsResponse{}, fmt.Errorf("list song sources: %w", err)
+	}
+	tags, err := s.q.ListSongTags(ctx, id)
+	if err != nil {
+		return RelationsResponse{}, fmt.Errorf("list song tags: %w", err)
+	}
+	return RelationsResponse{
+		Artists: dbx.MapAll(artists, artist.ToResponse),
+		Sources: dbx.MapAll(sources, source.ToResponse),
+		Tags:    dbx.MapAll(tags, tag.ToResponse),
+	}, nil
 }
 
 // Delete REMOVES A SONG THAT IS NOT PUBLISHED, PUBLIC LINKS USE THE SLUG, SO A PUBLISHED SONG MUST BE UNPUBLISHED FIRST
