@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/nerinejaponica/api/internal/httpx"
+	"github.com/nerinejaponica/api/test/fixture"
 )
 
 // saveBody IS A REQUEST BODY THAT TRIMS ITSELF
@@ -80,7 +81,7 @@ func TestInvalid_ErrorsAreUnprocessableWithDetails(t *testing.T) {
 func serveByID(target string, get func(context.Context, int64) (item, error)) *httptest.ResponseRecorder {
 	r := chi.NewRouter()
 	r.Get("/{id}", func(w http.ResponseWriter, req *http.Request) {
-		httpx.ServeByID(w, req, get, httpx.ErrorRule{Err: errMissing, Status: http.StatusNotFound, Code: "not_found", Message: "tidak ada"})
+		httpx.ServeByID(w, req, get, httpx.ErrorRule{Err: fixture.ErrMissing, Status: http.StatusNotFound, Code: "not_found", Message: "tidak ada"})
 	})
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
@@ -114,7 +115,7 @@ func TestServeByID_InvalidIDIsBadRequestAndSkipsGet(t *testing.T) {
 }
 
 func TestServeByID_KnownErrorUsesItsRule(t *testing.T) {
-	rec := serveByID("/7", func(context.Context, int64) (item, error) { return item{}, errMissing })
+	rec := serveByID("/7", func(context.Context, int64) (item, error) { return item{}, fixture.ErrMissing })
 
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404", rec.Code)
@@ -210,7 +211,7 @@ func TestServeUpdate_InvalidFieldsAreUnprocessableAndSkipUpdate(t *testing.T) {
 }
 
 func TestServeUpdate_KnownErrorUsesItsRule(t *testing.T) {
-	rec := serveUpdate("/7", `{"name":"a"}`, func(context.Context, int64, checkedBody) (item, error) { return item{}, errMissing })
+	rec := serveUpdate("/7", `{"name":"a"}`, func(context.Context, int64, checkedBody) (item, error) { return item{}, fixture.ErrMissing })
 
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404", rec.Code)
@@ -265,7 +266,7 @@ func TestServeDelete_InvalidIDSkipsDelete(t *testing.T) {
 }
 
 func TestServeDelete_KnownErrorUsesItsRule(t *testing.T) {
-	rec := serveDelete("/7", func(context.Context, int64) error { return errTaken })
+	rec := serveDelete("/7", func(context.Context, int64) error { return fixture.ErrTaken })
 
 	if rec.Code != http.StatusConflict {
 		t.Errorf("status = %d, want 409", rec.Code)
@@ -356,7 +357,7 @@ func TestServeCreate_InvalidFieldsAreUnprocessableAndSkipCreate(t *testing.T) {
 }
 
 func TestServeCreate_KnownErrorUsesItsRule(t *testing.T) {
-	rec := serveCreate(`{"name":"a"}`, fillName, func(context.Context, checkedBody) (item, error) { return item{}, errTaken })
+	rec := serveCreate(`{"name":"a"}`, fillName, func(context.Context, checkedBody) (item, error) { return item{}, fixture.ErrTaken })
 
 	if rec.Code != http.StatusConflict {
 		t.Errorf("status = %d, want 409", rec.Code)
