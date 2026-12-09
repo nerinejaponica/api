@@ -218,11 +218,11 @@ const listSongTags = `-- name: ListSongTags :many
 SELECT t.id, t.slug, t.name
 FROM tags t
 JOIN content_tags ct ON ct.tag_id = t.id
-WHERE ct.song_id = $1
+WHERE ct.song_id = $1::bigint
 ORDER BY t.name
 `
 
-func (q *Queries) ListSongTags(ctx context.Context, songID pgtype.Int8) ([]Tag, error) {
+func (q *Queries) ListSongTags(ctx context.Context, songID int64) ([]Tag, error) {
 	rows, err := q.db.Query(ctx, listSongTags, songID)
 	if err != nil {
 		return nil, err
@@ -240,4 +240,47 @@ func (q *Queries) ListSongTags(ctx context.Context, songID pgtype.Int8) ([]Tag, 
 		return nil, err
 	}
 	return items, nil
+}
+
+const replaceSongRelations = `-- name: ReplaceSongRelations :exec
+WITH removed_artists AS (
+    DELETE FROM song_artists
+    WHERE song_id = $1::bigint AND artist_id <> ALL($2::bigint[])
+), added_artists AS (
+    INSERT INTO song_artists (song_id, artist_id)
+    SELECT $1::bigint, unnest($2::bigint[])
+    ON CONFLICT DO NOTHING
+), removed_sources AS (
+    DELETE FROM song_sources
+    WHERE song_id = $1::bigint AND source_id <> ALL($3::bigint[])
+), added_sources AS (
+    INSERT INTO song_sources (song_id, source_id)
+    SELECT $1::bigint, unnest($3::bigint[])
+    ON CONFLICT DO NOTHING
+), removed_tags AS (
+    DELETE FROM content_tags
+    WHERE song_id = $1::bigint AND tag_id <> ALL($4::bigint[])
+), added_tags AS (
+    INSERT INTO content_tags (tag_id, song_id)
+    SELECT unnest($4::bigint[]), $1::bigint
+    ON CONFLICT DO NOTHING
+)
+SELECT 1
+`
+
+type ReplaceSongRelationsParams struct {
+	SongID    int64
+	ArtistIds []int64
+	SourceIds []int64
+	TagIds    []int64
+}
+
+func (q *Queries) ReplaceSongRelations(ctx context.Context, arg ReplaceSongRelationsParams) error {
+	_, err := q.db.Exec(ctx, replaceSongRelations,
+		arg.SongID,
+		arg.ArtistIds,
+		arg.SourceIds,
+		arg.TagIds,
+	)
+	return err
 }

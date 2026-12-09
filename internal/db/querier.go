@@ -61,9 +61,10 @@ type Querier interface {
 	ListSiteSettings(ctx context.Context) ([]SiteSetting, error)
 	ListSongArtists(ctx context.Context, songID int64) ([]Artist, error)
 	ListSongSources(ctx context.Context, songID int64) ([]Source, error)
-	ListSongTags(ctx context.Context, songID pgtype.Int8) ([]Tag, error)
+	ListSongTags(ctx context.Context, songID int64) ([]Tag, error)
 	ListSources(ctx context.Context) ([]Source, error)
 	ListTags(ctx context.Context) ([]Tag, error)
+	ReplaceSongRelations(ctx context.Context, arg ReplaceSongRelationsParams) error
 	UpdateArtist(ctx context.Context, arg UpdateArtistParams) (Artist, error)
 	UpdateLiterature(ctx context.Context, arg UpdateLiteratureParams) (Literature, error)
 	UpdatePost(ctx context.Context, arg UpdatePostParams) (Post, error)
