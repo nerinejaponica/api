@@ -19,7 +19,7 @@ func (h *Handler) Routes() chi.Router {
 }
 
 func (h *Handler) AdminRoutes() chi.Router {
-	return httpx.Admin[SaveRequest, *SaveRequest, Response, DetailResponse, DetailResponse]{
+	r := httpx.Admin[SaveRequest, *SaveRequest, Response, DetailResponse, DetailResponse]{
 		NotFound:  httpx.NotFound(ErrNotFound, constant.MsgPostNotFound),
 		Published: httpx.Conflict(ErrPublished, constant.CodePostPublished, constant.MsgPostPublishedClient),
 		Taken:     httpx.Conflict(ErrSlugTaken, constant.CodeSlugTaken, constant.MsgSlugTakenPostClient),
@@ -33,4 +33,6 @@ func (h *Handler) AdminRoutes() chi.Router {
 		Slug:      func(req SaveRequest) string { return req.Slug },
 		Invalid:   constant.MsgPostInvalid,
 	}.Routes()
+	r.Put("/{id}/tags", h.svc.Tags.Handler())
+	return r
 }

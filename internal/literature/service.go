@@ -12,6 +12,7 @@ import (
 	"github.com/nerinejaponica/api/internal/dbx"
 	"github.com/nerinejaponica/api/internal/httpx"
 	"github.com/nerinejaponica/api/internal/publish"
+	"github.com/nerinejaponica/api/internal/tag"
 )
 
 var (
@@ -23,10 +24,23 @@ var (
 
 type Service struct {
 	q db.Querier
+
+	// Tags REPLACES THE TAGS OF A LITERATURE
+	Tags tag.Content
 }
 
 func NewService(q db.Querier) *Service {
-	return &Service{q: q}
+	return &Service{q: q, Tags: tag.Content{
+		NotFound: httpx.NotFound(ErrNotFound, constant.MsgLiteratureNotFound),
+		Replace: func(ctx context.Context, id int64, tagIDs []int64) (int64, error) {
+			return q.ReplaceLiteratureTags(ctx, db.ReplaceLiteratureTagsParams{LiteratureID: id, TagIds: tagIDs})
+		},
+		Exists: func(ctx context.Context, id int64) error {
+			_, err := q.GetLiteratureByID(ctx, id)
+			return err
+		},
+		List: q.ListLiteratureTags,
+	}}
 }
 
 func (s *Service) ListPublished(ctx context.Context, page httpx.Page) (httpx.ListResponse[Response], error) {

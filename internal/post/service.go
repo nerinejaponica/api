@@ -10,6 +10,7 @@ import (
 	"github.com/nerinejaponica/api/internal/dbx"
 	"github.com/nerinejaponica/api/internal/httpx"
 	"github.com/nerinejaponica/api/internal/publish"
+	"github.com/nerinejaponica/api/internal/tag"
 )
 
 var (
@@ -21,10 +22,23 @@ var (
 
 type Service struct {
 	q db.Querier
+
+	// Tags REPLACES THE TAGS OF A POST
+	Tags tag.Content
 }
 
 func NewService(q db.Querier) *Service {
-	return &Service{q: q}
+	return &Service{q: q, Tags: tag.Content{
+		List:     q.ListPostTags,
+		NotFound: httpx.NotFound(ErrNotFound, constant.MsgPostNotFound),
+		Exists: func(ctx context.Context, id int64) error {
+			_, err := q.GetPostByID(ctx, id)
+			return err
+		},
+		Replace: func(ctx context.Context, id int64, tagIDs []int64) (int64, error) {
+			return q.ReplacePostTags(ctx, db.ReplacePostTagsParams{PostID: id, TagIds: tagIDs})
+		},
+	}}
 }
 
 func (s *Service) ListPublished(ctx context.Context, page httpx.Page) (httpx.ListResponse[Response], error) {
