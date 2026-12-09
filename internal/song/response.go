@@ -4,9 +4,12 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/nerinejaponica/api/internal/artist"
 	"github.com/nerinejaponica/api/internal/db"
 	"github.com/nerinejaponica/api/internal/dbx"
 	"github.com/nerinejaponica/api/internal/lyrics"
+	"github.com/nerinejaponica/api/internal/source"
+	"github.com/nerinejaponica/api/internal/tag"
 )
 
 type Response struct {
@@ -50,6 +53,13 @@ type LyricsResponse struct {
 	Footnotes json.RawMessage `json:"footnotes"`
 	UpdatedAt time.Time       `json:"updated_at"`
 	Warnings  []lyrics.Issue  `json:"warnings"`
+}
+
+// RelationsResponse IS THE ARTISTS, SOURCES AND TAGS A SONG HAS, EACH LIST IS [] WHEN EMPTY
+type RelationsResponse struct {
+	Artists []artist.Response `json:"artists"`
+	Sources []source.Response `json:"sources"`
+	Tags    []tag.Response    `json:"tags"`
 }
 
 // MAP DATABASE MODEL INTO API RESPONSE

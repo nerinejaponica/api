@@ -20,6 +20,9 @@ const (
 	coverURLMaxLen    = 500
 	descriptionMaxLen = 5000
 
+	// MAX ITEMS IN ONE LIST OF THE RELATIONS ENDPOINT
+	relationMaxItems = 50
+
 	// YEAR RANGE THAT IS ACCEPTED FOR A SONG
 	yearMin = 1900
 	yearMax = 2100
