@@ -17,6 +17,10 @@ import (
 )
 
 // newService BUILDS A SERVICE ON TOP OF A MOCKED DATABASE
+func expectNoTags(querier *mock.MockQuerier) {
+	querier.EXPECT().ListPostTags(gomock.Any(), gomock.Any()).Return(nil, nil)
+}
+
 func newService(t *testing.T) (*post.Service, *mock.MockQuerier) {
 	t.Helper()
 	querier := mock.NewMockQuerier(gomock.NewController(t))
@@ -126,6 +130,7 @@ func TestListPublished_DatabaseErrorIsReturned(t *testing.T) {
 
 func TestGetPublishedBySlug_ReturnsDetail(t *testing.T) {
 	svc, querier := newService(t)
+	expectNoTags(querier)
 	querier.EXPECT().GetPublishedPostBySlug(gomock.Any(), "belajar-keigo").Return(db.Post{
 		ID: 1, Slug: "belajar-keigo", Title: "Belajar Keigo", Body: "Isi tulisan", Status: "published",
 	}, nil)

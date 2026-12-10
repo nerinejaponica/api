@@ -97,6 +97,7 @@ func TestHandlerListAdmin_DatabaseErrorIsInternalError(t *testing.T) {
 
 func TestHandlerDetailAdmin_ReturnsDraft(t *testing.T) {
 	h, querier := newAdminHandler(t)
+	expectNoTags(querier)
 	querier.EXPECT().GetPostByID(gomock.Any(), int64(4)).Return(db.Post{ID: 4, Slug: "draft", Title: "Draft", Status: "draft"}, nil)
 
 	rec := get(h, "/4")

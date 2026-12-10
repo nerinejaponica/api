@@ -64,7 +64,7 @@ func (s *Service) GetPublishedBySlug(ctx context.Context, slug string) (DetailRe
 	if err != nil {
 		return DetailResponse{}, err
 	}
-	return toDetail(row), nil
+	return s.detail(ctx, row)
 }
 
 func (s *Service) ListAdmin(ctx context.Context, page httpx.Page) (httpx.ListResponse[Response], error) {
@@ -90,7 +90,7 @@ func (s *Service) GetByID(ctx context.Context, id int64) (DetailResponse, error)
 	if err != nil {
 		return DetailResponse{}, err
 	}
-	return toDetail(row), nil
+	return s.detail(ctx, row)
 }
 
 func (s *Service) Create(ctx context.Context, req SaveRequest) (DetailResponse, error) {
@@ -109,7 +109,8 @@ func (s *Service) Create(ctx context.Context, req SaveRequest) (DetailResponse, 
 	if err != nil {
 		return DetailResponse{}, err
 	}
-	return toDetail(row), nil
+	// A NEW POST HAS NO TAGS YET
+	return toDetail(row, []tag.Response{}), nil
 }
 
 // Update REPLACES EVERY COLUMN OF A POST, OPTIONAL COLUMNS NOT SENT BECOME NULL
@@ -141,7 +142,16 @@ func (s *Service) Update(ctx context.Context, id int64, req SaveRequest) (Detail
 	if err != nil {
 		return DetailResponse{}, err
 	}
-	return toDetail(row), nil
+	return s.detail(ctx, row)
+}
+
+// detail ADDS THE TAGS THE POST HAS TO ITS ROW
+func (s *Service) detail(ctx context.Context, row db.Post) (DetailResponse, error) {
+	tags, err := s.Tags.Current(ctx, row.ID)
+	if err != nil {
+		return DetailResponse{}, err
+	}
+	return toDetail(row, tags), nil
 }
 
 // Delete REMOVES A POST THAT IS NOT PUBLISHED, PUBLIC LINKS USE THE SLUG, SO A PUBLISHED ONE MUST BE UNPUBLISHED FIRST

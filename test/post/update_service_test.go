@@ -33,6 +33,7 @@ func updateRequest(status string) post.SaveRequest {
 
 func TestUpdate_ReplacesColumnsAndOptionalOnesBecomeNull(t *testing.T) {
 	svc, querier := newService(t)
+	expectNoTags(querier)
 	querier.EXPECT().GetPostByID(gomock.Any(), int64(5)).Return(db.Post{ID: 5, Slug: "belajar-keigo", Status: "draft"}, nil)
 	var sent db.UpdatePostParams
 	expectUpdateEcho(querier, &sent)
@@ -51,6 +52,7 @@ func TestUpdate_ReplacesColumnsAndOptionalOnesBecomeNull(t *testing.T) {
 
 func TestUpdate_FirstPublishSetsPublishedAt(t *testing.T) {
 	svc, querier := newService(t)
+	expectNoTags(querier)
 	querier.EXPECT().GetPostByID(gomock.Any(), int64(5)).Return(db.Post{ID: 5, Slug: "belajar-keigo", Status: "draft"}, nil)
 	var sent db.UpdatePostParams
 	expectUpdateEcho(querier, &sent)
@@ -64,6 +66,7 @@ func TestUpdate_FirstPublishSetsPublishedAt(t *testing.T) {
 
 func TestUpdate_RepublishKeepsFirstPublishedAt(t *testing.T) {
 	svc, querier := newService(t)
+	expectNoTags(querier)
 	first := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	querier.EXPECT().GetPostByID(gomock.Any(), int64(5)).Return(db.Post{ID: 5, Slug: "belajar-keigo", Status: "draft", PublishedAt: &first}, nil)
 	var sent db.UpdatePostParams
@@ -78,6 +81,7 @@ func TestUpdate_RepublishKeepsFirstPublishedAt(t *testing.T) {
 
 func TestUpdate_UnpublishKeepsPublishedAt(t *testing.T) {
 	svc, querier := newService(t)
+	expectNoTags(querier)
 	first := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	querier.EXPECT().GetPostByID(gomock.Any(), int64(5)).Return(db.Post{ID: 5, Slug: "belajar-keigo", Status: "published", PublishedAt: &first}, nil)
 	var sent db.UpdatePostParams
@@ -104,6 +108,7 @@ func TestUpdate_SlugIsLockedAfterFirstPublish(t *testing.T) {
 
 func TestUpdate_SameSlugOfPublishedPostIsAllowed(t *testing.T) {
 	svc, querier := newService(t)
+	expectNoTags(querier)
 	first := time.Now()
 	querier.EXPECT().GetPostByID(gomock.Any(), int64(5)).Return(db.Post{ID: 5, Slug: "belajar-keigo", Status: "published", PublishedAt: &first}, nil)
 	var sent db.UpdatePostParams

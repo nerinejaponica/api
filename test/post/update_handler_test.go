@@ -41,6 +41,7 @@ func expectCurrent(querier *mock.MockQuerier, current db.Post) {
 
 func TestHandlerUpdate_ReturnsUpdatedPost(t *testing.T) {
 	h, querier := newAdminHandler(t)
+	expectNoTags(querier)
 	expectCurrent(querier, db.Post{ID: 5, Slug: "belajar-keigo", Status: "draft"})
 	var sent db.UpdatePostParams
 	expectUpdateEcho(querier, &sent)

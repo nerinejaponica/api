@@ -90,6 +90,7 @@ func TestHandlerList_DatabaseErrorIsInternalError(t *testing.T) {
 
 func TestHandlerDetail_ReturnsPost(t *testing.T) {
 	h, querier := newHandler(t)
+	expectNoTags(querier)
 	querier.EXPECT().GetPublishedPostBySlug(gomock.Any(), "belajar-keigo").Return(db.Post{
 		ID: 1, Slug: "belajar-keigo", Title: "Belajar Keigo", Body: "Isi tulisan", Status: "published",
 	}, nil)
