@@ -183,6 +183,7 @@ func TestHandlerList_DatabaseErrorIsInternalError(t *testing.T) {
 
 func TestHandlerDetail_ReturnsSong(t *testing.T) {
 	h, querier := newHandler(t)
+	expectNoRelations(querier)
 	querier.EXPECT().GetPublishedSongBySlug(gomock.Any(), "izayoi").Return(db.Song{
 		ID: 1, Slug: "izayoi", TitleJa: "十六夜", Status: "published",
 		Lyrics: json.RawMessage(`{"schemaVersion":1,"stanzas":[]}`),
@@ -307,6 +308,7 @@ func TestHandlerListAdmin_DatabaseErrorIsInternalError(t *testing.T) {
 
 func TestHandlerDetailAdmin_ReturnsDraftSong(t *testing.T) {
 	h, querier := newAdminHandler(t)
+	expectNoRelations(querier)
 	querier.EXPECT().GetSongByID(gomock.Any(), int64(5)).Return(db.Song{
 		ID: 5, Slug: "draft-song", TitleJa: "下書き", Status: "draft",
 		Lyrics: json.RawMessage(`{"schemaVersion":1,"stanzas":[]}`),

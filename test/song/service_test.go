@@ -21,6 +21,12 @@ import (
 )
 
 // newService BUILDS A SERVICE ON TOP OF A MOCKED DATABASE
+func expectNoRelations(querier *mock.MockQuerier) {
+	querier.EXPECT().ListSongArtists(gomock.Any(), gomock.Any()).Return(nil, nil)
+	querier.EXPECT().ListSongSources(gomock.Any(), gomock.Any()).Return(nil, nil)
+	querier.EXPECT().ListSongTags(gomock.Any(), gomock.Any()).Return(nil, nil)
+}
+
 func newService(t *testing.T) (*song.Service, *mock.MockQuerier) {
 	t.Helper()
 	querier := mock.NewMockQuerier(gomock.NewController(t))
@@ -137,6 +143,7 @@ func TestListPublished_DatabaseErrorIsWrapped(t *testing.T) {
 
 func TestGetPublishedBySlug_MapsNullableColumns(t *testing.T) {
 	svc, querier := newService(t)
+	expectNoRelations(querier)
 	querier.EXPECT().GetPublishedSongBySlug(gomock.Any(), "izayoi").Return(db.Song{
 		ID: 1, Slug: "izayoi", TitleJa: "十六夜", Status: "published",
 		TitleRomaji: pgtype.Text{String: "Izayoi", Valid: true},
@@ -358,6 +365,7 @@ func TestListAdmin_DatabaseErrorIsWrapped(t *testing.T) {
 
 func TestGetByID_ReturnsDraftSong(t *testing.T) {
 	svc, querier := newService(t)
+	expectNoRelations(querier)
 	querier.EXPECT().GetSongByID(gomock.Any(), int64(5)).Return(db.Song{
 		ID: 5, Slug: "draft-song", TitleJa: "下書き", Status: "draft",
 		Year:   pgtype.Int2{Int16: 2021, Valid: true},

@@ -20,9 +20,10 @@ type Response struct {
 	PublishedAt *time.Time `json:"published_at"`
 }
 
-// DetailResponse IS THE FULL SONG FOR THE PUBLIC DETAIL PAGE, IT IS THE METADATA PLUS LYRICS AND FOOTNOTES
+// DetailResponse IS THE FULL SONG FOR THE DETAIL PAGE, IT IS THE METADATA PLUS ITS ARTISTS, SOURCES AND TAGS, LYRICS AND FOOTNOTES
 type DetailResponse struct {
 	MetadataResponse
+	RelationsResponse
 	Lyrics    json.RawMessage `json:"lyrics"`
 	Footnotes json.RawMessage `json:"footnotes"`
 }
@@ -74,11 +75,12 @@ func toResponse(s db.ListAdminSongsRow) Response {
 }
 
 // MAP FULL DATABASE MODEL INTO DETAIL RESPONSE
-func toDetail(s db.Song) DetailResponse {
+func toDetail(s db.Song, relations RelationsResponse) DetailResponse {
 	return DetailResponse{
-		MetadataResponse: toMetadata(s),
-		Lyrics:           s.Lyrics,
-		Footnotes:        s.Footnotes,
+		MetadataResponse:  toMetadata(s),
+		RelationsResponse: relations,
+		Lyrics:            s.Lyrics,
+		Footnotes:         s.Footnotes,
 	}
 }
 
