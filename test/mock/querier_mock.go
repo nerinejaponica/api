@@ -831,17 +831,16 @@ func (mr *MockQuerierMockRecorder) UpdateTag(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateTag", reflect.TypeOf((*MockQuerier)(nil).UpdateTag), ctx, arg)
 }
 
-// UpsertSiteSetting mocks base method.
-func (m *MockQuerier) UpsertSiteSetting(ctx context.Context, arg db.UpsertSiteSettingParams) (db.SiteSetting, error) {
+// UpsertSiteSettings mocks base method.
+func (m *MockQuerier) UpsertSiteSettings(ctx context.Context, arg db.UpsertSiteSettingsParams) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpsertSiteSetting", ctx, arg)
-	ret0, _ := ret[0].(db.SiteSetting)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
+	ret := m.ctrl.Call(m, "UpsertSiteSettings", ctx, arg)
+	ret0, _ := ret[0].(error)
+	return ret0
 }
 
-// UpsertSiteSetting indicates an expected call of UpsertSiteSetting.
-func (mr *MockQuerierMockRecorder) UpsertSiteSetting(ctx, arg any) *gomock.Call {
+// UpsertSiteSettings indicates an expected call of UpsertSiteSettings.
+func (mr *MockQuerierMockRecorder) UpsertSiteSettings(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertSiteSetting", reflect.TypeOf((*MockQuerier)(nil).UpsertSiteSetting), ctx, arg)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpsertSiteSettings", reflect.TypeOf((*MockQuerier)(nil).UpsertSiteSettings), ctx, arg)
 }

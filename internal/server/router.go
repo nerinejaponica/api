@@ -20,6 +20,7 @@ import (
 	"github.com/nerinejaponica/api/internal/literature"
 	"github.com/nerinejaponica/api/internal/middleware"
 	"github.com/nerinejaponica/api/internal/post"
+	"github.com/nerinejaponica/api/internal/setting"
 	"github.com/nerinejaponica/api/internal/song"
 	"github.com/nerinejaponica/api/internal/source"
 	"github.com/nerinejaponica/api/internal/tag"
@@ -54,6 +55,7 @@ func New(ctx context.Context) (*Server, error) {
 	artistHandler := artist.NewHandler(queries)
 	sourceHandler := source.NewHandler(queries)
 	tagHandler := tag.NewHandler(queries)
+	settingHandler := setting.NewHandler(setting.NewService(queries))
 
 	// INIT ROUTER AND GLOBAL MIDDLEWARE
 	r := chi.NewRouter()
@@ -83,6 +85,8 @@ func New(ctx context.Context) (*Server, error) {
 		r.Mount("/admin/sources", sourceHandler.AdminRoutes())
 		r.Mount("/tags", tagHandler.Routes())
 		r.Mount("/admin/tags", tagHandler.AdminRoutes())
+		r.Mount("/settings", settingHandler.Routes())
+		r.Mount("/admin/settings", settingHandler.AdminRoutes())
 	})
 
 	return &Server{router: r, pool: pool}, nil

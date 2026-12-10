@@ -73,7 +73,7 @@ type Querier interface {
 	UpdateSongLyrics(ctx context.Context, arg UpdateSongLyricsParams) (Song, error)
 	UpdateSource(ctx context.Context, arg UpdateSourceParams) (Source, error)
 	UpdateTag(ctx context.Context, arg UpdateTagParams) (Tag, error)
-	UpsertSiteSetting(ctx context.Context, arg UpsertSiteSettingParams) (SiteSetting, error)
+	UpsertSiteSettings(ctx context.Context, arg UpsertSiteSettingsParams) error
 }
 
 var _ Querier = (*Queries)(nil)

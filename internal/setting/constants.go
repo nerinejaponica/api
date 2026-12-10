@@ -1,0 +1,8 @@
+package setting
+
+// LIMITS OF THE SETTINGS ENDPOINT, A KEY IS CHECKED BY LENGTH AND SHAPE, A VALUE BY LENGTH IN CHARACTERS
+const (
+	keyMaxLen   = 64
+	valueMaxLen = 2000
+	maxItems    = 50
+)
