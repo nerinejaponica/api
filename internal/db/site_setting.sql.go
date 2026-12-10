@@ -33,21 +33,18 @@ func (q *Queries) ListSiteSettings(ctx context.Context) ([]SiteSetting, error) {
 	return items, nil
 }
 
-const upsertSiteSetting = `-- name: UpsertSiteSetting :one
+const upsertSiteSettings = `-- name: UpsertSiteSettings :exec
 INSERT INTO site_settings (key, value)
-VALUES ($1, $2)
+SELECT unnest($1::text[]), unnest($2::text[])
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
-RETURNING key, value, updated_at
 `
 
-type UpsertSiteSettingParams struct {
-	Key   string
-	Value string
+type UpsertSiteSettingsParams struct {
+	Keys   []string
+	Values []string
 }
 
-func (q *Queries) UpsertSiteSetting(ctx context.Context, arg UpsertSiteSettingParams) (SiteSetting, error) {
-	row := q.db.QueryRow(ctx, upsertSiteSetting, arg.Key, arg.Value)
-	var i SiteSetting
-	err := row.Scan(&i.Key, &i.Value, &i.UpdatedAt)
-	return i, err
+func (q *Queries) UpsertSiteSettings(ctx context.Context, arg UpsertSiteSettingsParams) error {
+	_, err := q.db.Exec(ctx, upsertSiteSettings, arg.Keys, arg.Values)
+	return err
 }

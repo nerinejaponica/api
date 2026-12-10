@@ -48,6 +48,9 @@ const (
 	MsgTagUnknown       = "tag tidak ditemukan"
 	MsgTagUnknownClient = "Ada tag yang tidak ditemukan."
 
+	MsgSettingsInvalid  = "Pengaturan situs tidak valid."
+	MsgSettingKeyFormat = "key hanya huruf kecil, angka, dan garis bawah"
+
 	MsgTaxonomyNotFound = "data tidak ditemukan"
 	MsgTaxonomyInUse    = "data masih dipakai"
 
