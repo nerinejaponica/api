@@ -59,11 +59,20 @@ func (c Content) Update(ctx context.Context, id int64, req ContentRequest) (Cont
 	}
 
 	// READ THE TAGS THE CONTENT HAS NOW
+	tags, err := c.Current(ctx, id)
+	if err != nil {
+		return ContentResponse{}, err
+	}
+	return ContentResponse{Tags: tags}, nil
+}
+
+// Current READS THE TAGS A CONTENT HAS, THE LIST IS [] WHEN EMPTY, DETAIL RESPONSES SHOW IT TOO
+func (c Content) Current(ctx context.Context, id int64) ([]Response, error) {
 	tags, err := c.List(ctx, id)
 	if err != nil {
-		return ContentResponse{}, fmt.Errorf("list content tags: %w", err)
+		return nil, fmt.Errorf("list content tags: %w", err)
 	}
-	return ContentResponse{Tags: dbx.MapAll(tags, ToResponse)}, nil
+	return dbx.MapAll(tags, ToResponse), nil
 }
 
 // missing RETURNS NotFound WHEN THE CONTENT DOES NOT EXIST, AND ErrUnknown WHEN IT IS ONE OF THE TAG IDS

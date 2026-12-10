@@ -145,6 +145,7 @@ func TestHandlerList_DatabaseErrorIsInternalError(t *testing.T) {
 
 func TestHandlerDetail_ReturnsLiterature(t *testing.T) {
 	h, querier := newHandler(t)
+	expectNoTags(querier)
 	querier.EXPECT().GetPublishedLiteratureBySlug(gomock.Any(), "ningen-shikkaku").Return(db.Literature{
 		ID: 1, Slug: "ningen-shikkaku", TitleJa: "人間失格", Status: "published",
 		Body: "恥の多い生涯を送って来ました。", Footnotes: json.RawMessage(`[]`),
@@ -242,6 +243,7 @@ func TestHandlerListAdmin_DatabaseErrorIsInternalError(t *testing.T) {
 
 func TestHandlerDetailAdmin_ReturnsDraft(t *testing.T) {
 	h, querier := newAdminHandler(t)
+	expectNoTags(querier)
 	querier.EXPECT().GetLiteratureByID(gomock.Any(), int64(4)).Return(db.Literature{
 		ID: 4, Slug: "draft", TitleJa: "下書き", Status: "draft", Footnotes: json.RawMessage(`[]`),
 	}, nil)
@@ -441,6 +443,7 @@ const validPut = `{"slug":"ningen-shikkaku","title_ja":"人間失格","status":"
 
 func TestHandlerUpdate_ReturnsUpdatedLiterature(t *testing.T) {
 	h, querier := newAdminHandler(t)
+	expectNoTags(querier)
 	expectCurrent(querier, db.Literature{ID: 4, Slug: "ningen-shikkaku", Status: "draft"})
 	var sent db.UpdateLiteratureParams
 	expectUpdateEcho(querier, &sent)

@@ -82,6 +82,7 @@ func TestListAdmin_DatabaseErrorIsWrapped(t *testing.T) {
 
 func TestGetByID_ReturnsPostOfAnyStatus(t *testing.T) {
 	svc, querier := newService(t)
+	expectNoTags(querier)
 	querier.EXPECT().GetPostByID(gomock.Any(), int64(4)).Return(db.Post{ID: 4, Slug: "draft", Status: "draft", Body: "isi"}, nil)
 
 	got, err := svc.GetByID(context.Background(), 4)

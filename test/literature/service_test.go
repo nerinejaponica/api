@@ -19,6 +19,10 @@ import (
 )
 
 // newService BUILDS A SERVICE ON TOP OF A MOCKED DATABASE
+func expectNoTags(querier *mock.MockQuerier) {
+	querier.EXPECT().ListLiteratureTags(gomock.Any(), gomock.Any()).Return(nil, nil)
+}
+
 func newService(t *testing.T) (*literature.Service, *mock.MockQuerier) {
 	t.Helper()
 	querier := mock.NewMockQuerier(gomock.NewController(t))
@@ -148,6 +152,7 @@ func TestListPublished_DatabaseErrorIsWrapped(t *testing.T) {
 
 func TestGetPublishedBySlug_MapsNullableColumns(t *testing.T) {
 	svc, querier := newService(t)
+	expectNoTags(querier)
 	querier.EXPECT().GetPublishedLiteratureBySlug(gomock.Any(), "ningen-shikkaku").Return(db.Literature{
 		ID: 1, Slug: "ningen-shikkaku", TitleJa: "人間失格", Status: "published",
 		Body:           "恥の多い生涯を送って来ました。",
@@ -297,6 +302,7 @@ func TestListAdmin_DatabaseErrorIsWrapped(t *testing.T) {
 
 func TestGetByID_ReturnsDraftToo(t *testing.T) {
 	svc, querier := newService(t)
+	expectNoTags(querier)
 	querier.EXPECT().GetLiteratureByID(gomock.Any(), int64(4)).Return(db.Literature{
 		ID: 4, Slug: "draft", TitleJa: "下書き", Status: "draft", Body: "本文", Footnotes: json.RawMessage(`[]`),
 	}, nil)
@@ -461,6 +467,7 @@ func expectUpdateEcho(querier *mock.MockQuerier, sent *db.UpdateLiteratureParams
 
 func TestUpdate_DraftStaysDraftWithoutPublishedAt(t *testing.T) {
 	svc, querier := newService(t)
+	expectNoTags(querier)
 	querier.EXPECT().GetLiteratureByID(gomock.Any(), int64(7)).Return(db.Literature{ID: 7, Slug: "ningen-shikkaku", Status: "draft"}, nil)
 	var sent db.UpdateLiteratureParams
 	expectUpdateEcho(querier, &sent)
@@ -477,6 +484,7 @@ func TestUpdate_DraftStaysDraftWithoutPublishedAt(t *testing.T) {
 
 func TestUpdate_FirstPublishSetsPublishedAtToNow(t *testing.T) {
 	svc, querier := newService(t)
+	expectNoTags(querier)
 	querier.EXPECT().GetLiteratureByID(gomock.Any(), int64(7)).Return(db.Literature{ID: 7, Slug: "ningen-shikkaku", Status: "draft"}, nil)
 	var sent db.UpdateLiteratureParams
 	expectUpdateEcho(querier, &sent)
@@ -496,6 +504,7 @@ func TestUpdate_FirstPublishSetsPublishedAtToNow(t *testing.T) {
 
 func TestUpdate_EditingPublishedKeepsPublishedAt(t *testing.T) {
 	svc, querier := newService(t)
+	expectNoTags(querier)
 	first := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	querier.EXPECT().GetLiteratureByID(gomock.Any(), int64(7)).Return(db.Literature{ID: 7, Slug: "ningen-shikkaku", Status: "published", PublishedAt: &first}, nil)
 	var sent db.UpdateLiteratureParams
@@ -512,6 +521,7 @@ func TestUpdate_EditingPublishedKeepsPublishedAt(t *testing.T) {
 
 func TestUpdate_UnpublishKeepsPublishedAt(t *testing.T) {
 	svc, querier := newService(t)
+	expectNoTags(querier)
 	first := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	querier.EXPECT().GetLiteratureByID(gomock.Any(), int64(7)).Return(db.Literature{ID: 7, Slug: "ningen-shikkaku", Status: "published", PublishedAt: &first}, nil)
 	var sent db.UpdateLiteratureParams
@@ -526,6 +536,7 @@ func TestUpdate_UnpublishKeepsPublishedAt(t *testing.T) {
 
 func TestUpdate_SlugCanChangeWhileNeverPublished(t *testing.T) {
 	svc, querier := newService(t)
+	expectNoTags(querier)
 	querier.EXPECT().GetLiteratureByID(gomock.Any(), int64(7)).Return(db.Literature{ID: 7, Slug: "old-slug", Status: "draft"}, nil)
 	var sent db.UpdateLiteratureParams
 	expectUpdateEcho(querier, &sent)
@@ -563,6 +574,7 @@ func TestUpdate_SlugStaysLockedAfterBackToDraft(t *testing.T) {
 
 func TestUpdate_PassesIDAndAllColumnsToQuery(t *testing.T) {
 	svc, querier := newService(t)
+	expectNoTags(querier)
 	querier.EXPECT().GetLiteratureByID(gomock.Any(), int64(7)).Return(db.Literature{ID: 7, Slug: "ningen-shikkaku", Status: "draft"}, nil)
 	var sent db.UpdateLiteratureParams
 	expectUpdateEcho(querier, &sent)
@@ -584,6 +596,7 @@ func TestUpdate_PassesIDAndAllColumnsToQuery(t *testing.T) {
 
 func TestUpdate_UnsentOptionalColumnsBecomeNull(t *testing.T) {
 	svc, querier := newService(t)
+	expectNoTags(querier)
 	querier.EXPECT().GetLiteratureByID(gomock.Any(), int64(7)).Return(db.Literature{ID: 7, Slug: "ningen-shikkaku", Status: "draft"}, nil)
 	var sent db.UpdateLiteratureParams
 	expectUpdateEcho(querier, &sent)

@@ -6,6 +6,7 @@ import (
 
 	"github.com/nerinejaponica/api/internal/db"
 	"github.com/nerinejaponica/api/internal/dbx"
+	"github.com/nerinejaponica/api/internal/tag"
 )
 
 // Response IS ONE LITERATURE IN A LIST, WITHOUT BODY AND FOOTNOTES
@@ -36,6 +37,7 @@ type DetailResponse struct {
 	Status         string          `json:"status"`
 	PublishedAt    *time.Time      `json:"published_at"`
 	UpdatedAt      time.Time       `json:"updated_at"`
+	Tags           []tag.Response  `json:"tags"`
 }
 
 // MAP LIST ROW INTO API RESPONSE
@@ -54,7 +56,7 @@ func toResponse(l db.ListPublishedLiteratureRow) Response {
 }
 
 // MAP FULL DATABASE MODEL INTO DETAIL RESPONSE
-func toDetail(l db.Literature) DetailResponse {
+func toDetail(l db.Literature, tags []tag.Response) DetailResponse {
 	return DetailResponse{
 		ID:             l.ID,
 		Slug:           l.Slug,
@@ -69,5 +71,6 @@ func toDetail(l db.Literature) DetailResponse {
 		Status:         l.Status,
 		PublishedAt:    l.PublishedAt,
 		UpdatedAt:      l.UpdatedAt,
+		Tags:           tags,
 	}
 }
