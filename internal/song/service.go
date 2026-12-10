@@ -52,7 +52,7 @@ func (s *Service) GetPublishedBySlug(ctx context.Context, slug string) (DetailRe
 	if err != nil {
 		return DetailResponse{}, err
 	}
-	return toDetail(row), nil
+	return s.detail(ctx, row)
 }
 
 func (s *Service) ListAdmin(ctx context.Context, page httpx.Page) (httpx.ListResponse[Response], error) {
@@ -73,7 +73,16 @@ func (s *Service) GetByID(ctx context.Context, id int64) (DetailResponse, error)
 	if err != nil {
 		return DetailResponse{}, err
 	}
-	return toDetail(row), nil
+	return s.detail(ctx, row)
+}
+
+// detail ADDS THE ARTISTS, SOURCES AND TAGS THE SONG HAS TO ITS ROW
+func (s *Service) detail(ctx context.Context, row db.Song) (DetailResponse, error) {
+	relations, err := s.relations(ctx, row.ID)
+	if err != nil {
+		return DetailResponse{}, err
+	}
+	return toDetail(row, relations), nil
 }
 
 // Create SAVES A NEW SONG WITH EMPTY LYRICS AND FOOTNOTES, THEY ARE FILLED LATER BY UpdateLyrics
