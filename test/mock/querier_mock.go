@@ -516,6 +516,21 @@ func (mr *MockQuerierMockRecorder) ListArtists(ctx any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListArtists", reflect.TypeOf((*MockQuerier)(nil).ListArtists), ctx)
 }
 
+// ListLatest mocks base method.
+func (m *MockQuerier) ListLatest(ctx context.Context, arg db.ListLatestParams) ([]db.ListLatestRow, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListLatest", ctx, arg)
+	ret0, _ := ret[0].([]db.ListLatestRow)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListLatest indicates an expected call of ListLatest.
+func (mr *MockQuerierMockRecorder) ListLatest(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListLatest", reflect.TypeOf((*MockQuerier)(nil).ListLatest), ctx, arg)
+}
+
 // ListLiteratureTags mocks base method.
 func (m *MockQuerier) ListLiteratureTags(ctx context.Context, literatureID int64) ([]db.Tag, error) {
 	m.ctrl.T.Helper()

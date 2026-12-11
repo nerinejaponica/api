@@ -48,6 +48,9 @@ type Querier interface {
 	// Keyset: urutan id DESC (terbaru dibuat dulu), semua status; ambil page_size (limit+1) baris setelah cursor.
 	ListAdminSongs(ctx context.Context, arg ListAdminSongsParams) ([]ListAdminSongsRow, error)
 	ListArtists(ctx context.Context) ([]Artist, error)
+	// Gabungan song, literature, dan post yang published; urutan published_at DESC, lalu type, lalu id DESC.
+	// kind: all, song, literature, atau post; bagian yang tidak cocok menghasilkan nol baris.
+	ListLatest(ctx context.Context, arg ListLatestParams) ([]ListLatestRow, error)
 	ListLiteratureTags(ctx context.Context, literatureID int64) ([]Tag, error)
 	ListPostTags(ctx context.Context, postID int64) ([]Tag, error)
 	// Keyset: urutan published_at DESC, id DESC; ambil page_size (limit+1) baris setelah cursor.
