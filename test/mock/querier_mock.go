@@ -12,6 +12,7 @@ package mock
 import (
 	context "context"
 	reflect "reflect"
+	time "time"
 
 	db "github.com/nerinejaponica/api/internal/db"
 	gomock "go.uber.org/mock/gomock"
@@ -111,6 +112,21 @@ func (mr *MockQuerierMockRecorder) AddSongTag(ctx, arg any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddSongTag", reflect.TypeOf((*MockQuerier)(nil).AddSongTag), ctx, arg)
 }
 
+// CountLoginAttempts mocks base method.
+func (m *MockQuerier) CountLoginAttempts(ctx context.Context, arg db.CountLoginAttemptsParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountLoginAttempts", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountLoginAttempts indicates an expected call of CountLoginAttempts.
+func (mr *MockQuerierMockRecorder) CountLoginAttempts(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountLoginAttempts", reflect.TypeOf((*MockQuerier)(nil).CountLoginAttempts), ctx, arg)
+}
+
 // CreateAdmin mocks base method.
 func (m *MockQuerier) CreateAdmin(ctx context.Context, arg db.CreateAdminParams) (db.AdminUser, error) {
 	m.ctrl.T.Helper()
@@ -154,6 +170,20 @@ func (m *MockQuerier) CreateLiterature(ctx context.Context, arg db.CreateLiterat
 func (mr *MockQuerierMockRecorder) CreateLiterature(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateLiterature", reflect.TypeOf((*MockQuerier)(nil).CreateLiterature), ctx, arg)
+}
+
+// CreateLoginAttempt mocks base method.
+func (m *MockQuerier) CreateLoginAttempt(ctx context.Context, email string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateLoginAttempt", ctx, email)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// CreateLoginAttempt indicates an expected call of CreateLoginAttempt.
+func (mr *MockQuerierMockRecorder) CreateLoginAttempt(ctx, email any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateLoginAttempt", reflect.TypeOf((*MockQuerier)(nil).CreateLoginAttempt), ctx, email)
 }
 
 // CreatePost mocks base method.
@@ -274,6 +304,34 @@ func (m *MockQuerier) DeleteDraftSong(ctx context.Context, id int64) (int64, err
 func (mr *MockQuerierMockRecorder) DeleteDraftSong(ctx, id any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteDraftSong", reflect.TypeOf((*MockQuerier)(nil).DeleteDraftSong), ctx, id)
+}
+
+// DeleteLoginAttempts mocks base method.
+func (m *MockQuerier) DeleteLoginAttempts(ctx context.Context, email string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteLoginAttempts", ctx, email)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteLoginAttempts indicates an expected call of DeleteLoginAttempts.
+func (mr *MockQuerierMockRecorder) DeleteLoginAttempts(ctx, email any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteLoginAttempts", reflect.TypeOf((*MockQuerier)(nil).DeleteLoginAttempts), ctx, email)
+}
+
+// DeleteOldLoginAttempts mocks base method.
+func (m *MockQuerier) DeleteOldLoginAttempts(ctx context.Context, before time.Time) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteOldLoginAttempts", ctx, before)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteOldLoginAttempts indicates an expected call of DeleteOldLoginAttempts.
+func (mr *MockQuerierMockRecorder) DeleteOldLoginAttempts(ctx, before any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteOldLoginAttempts", reflect.TypeOf((*MockQuerier)(nil).DeleteOldLoginAttempts), ctx, before)
 }
 
 // DeleteSource mocks base method.

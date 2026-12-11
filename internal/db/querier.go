@@ -6,6 +6,7 @@ package db
 
 import (
 	"context"
+	"time"
 )
 
 type Querier interface {
@@ -14,9 +15,11 @@ type Querier interface {
 	AddSongArtist(ctx context.Context, arg AddSongArtistParams) error
 	AddSongSource(ctx context.Context, arg AddSongSourceParams) error
 	AddSongTag(ctx context.Context, arg AddSongTagParams) error
+	CountLoginAttempts(ctx context.Context, arg CountLoginAttemptsParams) (int64, error)
 	CreateAdmin(ctx context.Context, arg CreateAdminParams) (AdminUser, error)
 	CreateArtist(ctx context.Context, arg CreateArtistParams) (Artist, error)
 	CreateLiterature(ctx context.Context, arg CreateLiteratureParams) (Literature, error)
+	CreateLoginAttempt(ctx context.Context, email string) error
 	CreatePost(ctx context.Context, arg CreatePostParams) (Post, error)
 	// Kolom opsional NULL jika tidak diisi; media_links, lyrics, footnotes wajib diisi (default ditentukan di Go).
 	CreateSong(ctx context.Context, arg CreateSongParams) (Song, error)
@@ -29,6 +32,8 @@ type Querier interface {
 	DeleteDraftPost(ctx context.Context, id int64) (int64, error)
 	// Lagu published tidak ikut terhapus; baris relasi (artis, sumber, tag) ikut terhapus lewat ON DELETE CASCADE.
 	DeleteDraftSong(ctx context.Context, id int64) (int64, error)
+	DeleteLoginAttempts(ctx context.Context, email string) error
+	DeleteOldLoginAttempts(ctx context.Context, before time.Time) error
 	DeleteSource(ctx context.Context, id int64) (int64, error)
 	DeleteTag(ctx context.Context, id int64) (int64, error)
 	GetAdminByEmail(ctx context.Context, email string) (AdminUser, error)
