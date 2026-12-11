@@ -72,10 +72,11 @@ const (
 	MsgFootnoteMissingFmt    = "penanda [^%d] dipakai tapi tidak ada di footnotes"
 	MsgFootnoteUnusedFmt     = "catatan kaki %d ada di footnotes tapi tidak dipakai"
 
-	MsgQueryInvalid    = "Parameter query tidak valid."
-	MsgLimitInvalidFmt = "harus berupa angka bulat antara 1 dan %d"
-	MsgCursorInvalid   = "cursor tidak valid"
-	MsgIDInvalid       = "harus berupa angka bulat positif"
+	MsgQueryInvalid      = "Parameter query tidak valid."
+	MsgLimitInvalidFmt   = "harus berupa angka bulat antara 1 dan %d"
+	MsgLatestTypeInvalid = "harus all, song, literature, atau post"
+	MsgCursorInvalid     = "cursor tidak valid"
+	MsgIDInvalid         = "harus berupa angka bulat positif"
 
 	MsgBodyEmpty        = "body request kosong"
 	MsgBodyTooLargeFmt  = "body request melebihi %d byte"
