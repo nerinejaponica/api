@@ -87,3 +87,10 @@ const (
 	MsgDatabaseURLInvalid  = "server: DATABASE_URL tidak bisa dibaca"
 	MsgPoolCreateFailed    = "server: gagal membuat pool database: %w"
 )
+
+const (
+	MsgAdminEmailInvalid     = "Email admin tidak valid."
+	MsgAdminEmailTaken       = "Email admin sudah terdaftar."
+	MsgAdminPasswordTooShort = "Password minimal 12 karakter."
+	MsgAdminPasswordTooLong  = "Password maksimal 72 byte."
+)
