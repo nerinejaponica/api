@@ -7,7 +7,25 @@ package db
 
 import (
 	"context"
+	"time"
 )
+
+const countLoginAttempts = `-- name: CountLoginAttempts :one
+SELECT count(*) FROM login_attempts
+WHERE email = $1 AND attempted_at >= $2::timestamptz
+`
+
+type CountLoginAttemptsParams struct {
+	Email string
+	Since time.Time
+}
+
+func (q *Queries) CountLoginAttempts(ctx context.Context, arg CountLoginAttemptsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countLoginAttempts, arg.Email, arg.Since)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
 
 const createAdmin = `-- name: CreateAdmin :one
 INSERT INTO admin_users (email, password_hash)
@@ -25,6 +43,33 @@ func (q *Queries) CreateAdmin(ctx context.Context, arg CreateAdminParams) (Admin
 	var i AdminUser
 	err := row.Scan(&i.ID, &i.Email, &i.PasswordHash)
 	return i, err
+}
+
+const createLoginAttempt = `-- name: CreateLoginAttempt :exec
+INSERT INTO login_attempts (email) VALUES ($1)
+`
+
+func (q *Queries) CreateLoginAttempt(ctx context.Context, email string) error {
+	_, err := q.db.Exec(ctx, createLoginAttempt, email)
+	return err
+}
+
+const deleteLoginAttempts = `-- name: DeleteLoginAttempts :exec
+DELETE FROM login_attempts WHERE email = $1
+`
+
+func (q *Queries) DeleteLoginAttempts(ctx context.Context, email string) error {
+	_, err := q.db.Exec(ctx, deleteLoginAttempts, email)
+	return err
+}
+
+const deleteOldLoginAttempts = `-- name: DeleteOldLoginAttempts :exec
+DELETE FROM login_attempts WHERE attempted_at < $1::timestamptz
+`
+
+func (q *Queries) DeleteOldLoginAttempts(ctx context.Context, before time.Time) error {
+	_, err := q.db.Exec(ctx, deleteOldLoginAttempts, before)
+	return err
 }
 
 const getAdminByEmail = `-- name: GetAdminByEmail :one
