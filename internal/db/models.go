@@ -48,6 +48,12 @@ type Literature struct {
 	UpdatedAt      time.Time
 }
 
+type LoginAttempt struct {
+	ID          int64
+	Email       string
+	AttemptedAt time.Time
+}
+
 type Post struct {
 	ID          int64
 	Slug        string

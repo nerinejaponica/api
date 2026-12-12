@@ -1,23 +1,22 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
+	"github.com/nerinejaponica/api/internal/config"
 	"github.com/nerinejaponica/api/internal/server"
 )
 
 func main() {
 	// LOAD ".env" FILE INTO ENVIRONMENT VARIABLES
-	if err := loadDotEnv(".env"); err != nil {
+	if err := config.LoadDotEnv(".env"); err != nil {
 		slog.Error("gagal membaca .env", "err", err)
 		os.Exit(1)
 	}
@@ -66,39 +65,4 @@ func main() {
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		slog.Error("shutdown gagal", "err", err)
 	}
-}
-
-func loadDotEnv(path string) error {
-	// OPEN ".env" FILE
-	f, err := os.Open(path)
-	// TREAT MISSING FILE AS SUCCESS BECAUSE ENVIRONMENT CAN COME FROM THE SYSTEM
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-
-	// READ FILE LINE BY LINE
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		// SKIP EMPTY LINE AND COMMENT
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		// SPLIT LINE INTO KEY AND VALUE
-		key, value, ok := strings.Cut(line, "=")
-		if !ok {
-			continue
-		}
-		key = strings.TrimSpace(strings.TrimPrefix(key, "export "))
-		value = strings.Trim(strings.TrimSpace(value), `"'`)
-		// SET ENVIRONMENT VARIABLE ONLY WHEN IT IS NOT SET YET
-		if _, exists := os.LookupEnv(key); !exists {
-			os.Setenv(key, value)
-		}
-	}
-	return scanner.Err()
 }
