@@ -97,3 +97,8 @@ const (
 	MsgAdminPasswordTooShort = "Password minimal 12 karakter."
 	MsgAdminPasswordTooLong  = "Password maksimal 72 byte."
 )
+
+const (
+	MsgLoginInvalid = "Email atau password salah."
+	MsgLoginTooMany = "Terlalu banyak percobaan login. Coba lagi nanti."
+)

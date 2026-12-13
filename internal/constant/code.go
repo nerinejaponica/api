@@ -11,6 +11,8 @@ const (
 	CodeLiteraturePublished = "literature_published"
 	CodePostPublished       = "post_published"
 	CodeTaxonomyInUse       = "taxonomy_in_use"
+	CodeInvalidCredentials  = "invalid_credentials"
+	CodeTooManyAttempts     = "too_many_attempts"
 	CodeNotFound            = "not_found"
 	CodeMethodNotAllowed    = "method_not_allowed"
 	CodeServerInitFailed    = "server_init_failed"
