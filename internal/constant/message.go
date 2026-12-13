@@ -99,6 +99,10 @@ const (
 )
 
 const (
-	MsgLoginInvalid = "Email atau password salah."
-	MsgLoginTooMany = "Terlalu banyak percobaan login. Coba lagi nanti."
+	MsgLoginInvalid       = "Email atau password salah."
+	MsgLoginTooMany       = "Terlalu banyak percobaan login. Coba lagi nanti."
+	MsgLoginRequestFailed = "Data login tidak valid."
+	MsgEmailTooLong       = "Email maksimal 254 karakter."
+	MsgPasswordTooLong    = "Password maksimal 72 byte."
+	MsgNotLoggedIn        = "Silakan login terlebih dahulu."
 )

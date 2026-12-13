@@ -13,6 +13,7 @@ const (
 	CodeTaxonomyInUse       = "taxonomy_in_use"
 	CodeInvalidCredentials  = "invalid_credentials"
 	CodeTooManyAttempts     = "too_many_attempts"
+	CodeUnauthorized        = "unauthorized"
 	CodeNotFound            = "not_found"
 	CodeMethodNotAllowed    = "method_not_allowed"
 	CodeServerInitFailed    = "server_init_failed"
