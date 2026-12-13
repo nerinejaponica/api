@@ -1,5 +1,7 @@
 package auth
 
+import "time"
+
 const (
 	// bcrypt ONLY READS THE FIRST 72 BYTES, SO LONGER PASSWORDS ARE REFUSED INSTEAD OF SILENTLY CUT
 	MaxPasswordBytes  = 72
@@ -12,4 +14,8 @@ const (
 	CookieName = "nj_session"
 	// ONLY THIS SIGNING METHOD IS ACCEPTED, SO A TOKEN WITH alg "none" OR ANOTHER METHOD IS REFUSED
 	signingMethod = "HS256"
+	// A LOGIN FAILS WHEN THE EMAIL HAS MaxLoginFailures FAILED TRIES INSIDE LoginWindow
+	MaxLoginFailures = 5
+	LoginWindow      = 15 * time.Minute
+	MaxEmailLength   = 254
 )
