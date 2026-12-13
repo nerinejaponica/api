@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nerinejaponica/api/internal/artist"
+	"github.com/nerinejaponica/api/internal/auth"
 	"github.com/nerinejaponica/api/internal/config"
 	"github.com/nerinejaponica/api/internal/constant"
 	"github.com/nerinejaponica/api/internal/db"
@@ -58,6 +60,8 @@ func New(ctx context.Context) (*Server, error) {
 	tagHandler := tag.NewHandler(queries)
 	settingHandler := setting.NewHandler(setting.NewService(queries))
 	latestHandler := latest.NewHandler(latest.NewService(queries))
+	issuer := auth.NewIssuer(cfg.JWTSecret, cfg.JWTTTL, time.Now)
+	authHandler := auth.NewHandler(auth.NewLoginService(queries, time.Now), issuer, cfg.CookieSecure)
 
 	// INIT ROUTER AND GLOBAL MIDDLEWARE
 	r := chi.NewRouter()
@@ -90,6 +94,7 @@ func New(ctx context.Context) (*Server, error) {
 		r.Mount("/settings", settingHandler.Routes())
 		r.Mount("/admin/settings", settingHandler.AdminRoutes())
 		r.Mount("/latest", latestHandler.Routes())
+		r.Mount("/auth", authHandler.Routes())
 	})
 
 	return &Server{router: r, pool: pool}, nil
