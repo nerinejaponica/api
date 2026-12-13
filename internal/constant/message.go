@@ -85,6 +85,9 @@ const (
 
 	MsgDatabaseURLRequired = "config: DATABASE_URL wajib diisi"
 	MsgDatabaseURLInvalid  = "server: DATABASE_URL tidak bisa dibaca"
+	MsgJWTSecretRequired   = "config: JWT_SECRET wajib diisi minimal %d karakter"
+	MsgJWTTTLInvalid       = "config: JWT_TTL harus durasi positif, contoh 24h"
+	MsgCookieSecureInvalid = "config: COOKIE_SECURE harus true atau false"
 	MsgPoolCreateFailed    = "server: gagal membuat pool database: %w"
 )
 
