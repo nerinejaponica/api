@@ -16,5 +16,6 @@ const (
 	CodeUnauthorized        = "unauthorized"
 	CodeNotFound            = "not_found"
 	CodeMethodNotAllowed    = "method_not_allowed"
+	CodeStorageDisabled     = "storage_disabled"
 	CodeServerInitFailed    = "server_init_failed"
 )
