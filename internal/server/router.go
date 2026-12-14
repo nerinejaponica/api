@@ -26,7 +26,9 @@ import (
 	"github.com/nerinejaponica/api/internal/setting"
 	"github.com/nerinejaponica/api/internal/song"
 	"github.com/nerinejaponica/api/internal/source"
+	"github.com/nerinejaponica/api/internal/storage"
 	"github.com/nerinejaponica/api/internal/tag"
+	"github.com/nerinejaponica/api/internal/upload"
 )
 
 const maxConns = 4
@@ -62,6 +64,13 @@ func New(ctx context.Context) (*Server, error) {
 	latestHandler := latest.NewHandler(latest.NewService(queries))
 	issuer := auth.NewIssuer(cfg.JWTSecret, cfg.JWTTTL, time.Now)
 	authHandler := auth.NewHandler(auth.NewLoginService(queries, time.Now), issuer, cfg.CookieSecure)
+
+	// SIGN UPLOADS ONLY WHEN R2 IS SET UP, WITHOUT A SIGNER THE ENDPOINT ANSWERS 503
+	var signer upload.Signer
+	if cfg.Storage.Enabled() {
+		signer = storage.New(cfg.Storage)
+	}
+	uploadHandler := upload.NewHandler(upload.NewService(signer, time.Now, upload.NewID))
 
 	// INIT ROUTER AND GLOBAL MIDDLEWARE
 	r := chi.NewRouter()
@@ -99,6 +108,7 @@ func New(ctx context.Context) (*Server, error) {
 			r.Mount("/sources", sourceHandler.AdminRoutes())
 			r.Mount("/tags", tagHandler.AdminRoutes())
 			r.Mount("/settings", settingHandler.AdminRoutes())
+			r.Mount("/uploads", uploadHandler.AdminRoutes())
 		})
 	})
 
