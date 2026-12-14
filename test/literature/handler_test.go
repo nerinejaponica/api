@@ -23,14 +23,14 @@ import (
 func newHandler(t *testing.T) (http.Handler, *mock.MockQuerier) {
 	t.Helper()
 	svc, querier := newService(t)
-	return literature.NewHandler(svc).Routes(), querier
+	return literature.NewHandler(svc, "").Routes(), querier
 }
 
 // newAdminHandler BUILDS THE ADMIN LITERATURE ROUTER ON TOP OF A MOCKED DATABASE
 func newAdminHandler(t *testing.T) (http.Handler, *mock.MockQuerier) {
 	t.Helper()
 	svc, querier := newService(t)
-	return literature.NewHandler(svc).AdminRoutes(), querier
+	return literature.NewHandler(svc, "").AdminRoutes(), querier
 }
 
 // post SENDS ONE POST REQUEST WITH A JSON BODY AND RETURNS THE RECORDED RESPONSE

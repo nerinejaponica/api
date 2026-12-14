@@ -23,7 +23,7 @@ import (
 func newAdminHandler(t *testing.T) (http.Handler, *mock.MockQuerier) {
 	t.Helper()
 	svc, querier := newService(t)
-	return post.NewHandler(svc).AdminRoutes(), querier
+	return post.NewHandler(svc, "").AdminRoutes(), querier
 }
 
 // sendPost SENDS ONE POST REQUEST WITH A JSON BODY AND RETURNS THE RECORDED RESPONSE

@@ -21,7 +21,7 @@ import (
 func newHandler(t *testing.T) (http.Handler, *mock.MockQuerier) {
 	t.Helper()
 	svc, querier := newService(t)
-	return post.NewHandler(svc).Routes(), querier
+	return post.NewHandler(svc, "").Routes(), querier
 }
 
 // get SENDS ONE GET REQUEST AND RETURNS THE RECORDED RESPONSE

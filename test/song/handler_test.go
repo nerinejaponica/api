@@ -25,14 +25,14 @@ import (
 func newHandler(t *testing.T) (http.Handler, *mock.MockQuerier) {
 	t.Helper()
 	svc, querier := newService(t)
-	return song.NewHandler(svc).Routes(), querier
+	return song.NewHandler(svc, "").Routes(), querier
 }
 
 // newAdminHandler BUILDS THE ADMIN SONG ROUTER ON TOP OF A MOCKED DATABASE
 func newAdminHandler(t *testing.T) (http.Handler, *mock.MockQuerier) {
 	t.Helper()
 	svc, querier := newService(t)
-	return song.NewHandler(svc).AdminRoutes(), querier
+	return song.NewHandler(svc, "").AdminRoutes(), querier
 }
 
 // post SENDS ONE POST REQUEST WITH A JSON BODY AND RETURNS THE RECORDED RESPONSE
