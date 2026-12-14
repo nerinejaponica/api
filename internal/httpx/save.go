@@ -40,6 +40,21 @@ func Invalid(w http.ResponseWriter, message string, errs map[string]string) bool
 	return true
 }
 
+// validateBody RUNS THE Validate OF THE BODY AND THEN THE EXTRA checks THAT NEED SETTINGS THE BODY DOES NOT HAVE, THE FIRST ERROR OF A FIELD WINS
+func validateBody[T any, P Validated[T]](req T, checks []func(T) map[string]string) map[string]string {
+	// RUN THE VALIDATE OF THE BODY FIRST
+	errs := P(&req).Validate()
+	for _, check := range checks {
+		// ADD THE ERRORS OF EACH EXTRA CHECK WITHOUT OVERWRITING AN EARLIER ERROR OF THE SAME FIELD
+		for field, message := range check(req) {
+			if _, taken := errs[field]; !taken {
+				errs[field] = message
+			}
+		}
+	}
+	return errs
+}
+
 // ServeByID PARSES THE ID OF THE PATH, FETCHES ONE ROW AND WRITES IT AS JSON
 func ServeByID[T any](w http.ResponseWriter, r *http.Request, get func(context.Context, int64) (T, error), rules ...ErrorRule) {
 	// PARSE ID FROM PATH
@@ -65,6 +80,7 @@ func ServeUpdate[T any, P Validated[T], R any](
 	invalid string,
 	update func(context.Context, int64, T) (R, error),
 	rules func(T) []ErrorRule,
+	checks ...func(T) map[string]string,
 ) {
 	// PARSE ID FROM PATH
 	id, ok := ParseID(w, r)
@@ -79,7 +95,7 @@ func ServeUpdate[T any, P Validated[T], R any](
 	}
 
 	// VALIDATE THE BODY
-	if Invalid(w, invalid, P(&req).Validate()) {
+	if Invalid(w, invalid, validateBody[T, P](req, checks)) {
 		return
 	}
 
@@ -119,6 +135,7 @@ func ServeCreate[T any, P Validated[T], R any](
 	prepare func(*T),
 	create func(context.Context, T) (R, error),
 	rules func(T) []ErrorRule,
+	checks ...func(T) map[string]string,
 ) {
 	// DECODE AND NORMALIZE THE BODY
 	req, ok := DecodeSave[T, P](w, r)
@@ -128,7 +145,7 @@ func ServeCreate[T any, P Validated[T], R any](
 
 	// FILL DEFAULTS, THEN VALIDATE THE BODY
 	prepare(&req)
-	if Invalid(w, invalid, P(&req).Validate()) {
+	if Invalid(w, invalid, validateBody[T, P](req, checks)) {
 		return
 	}
 

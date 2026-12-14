@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/nerinejaponica/api/internal/constant"
+	"github.com/nerinejaponica/api/internal/validate"
 )
 
 // NotFound ANSWERS 404 WHEN err MATCHES, message TELLS WHICH ROW WAS NOT FOUND
@@ -45,6 +46,9 @@ type Admin[T any, P Validated[T], L, D, M any] struct {
 	Invalid string
 	Default func(*T)
 	Slug    func(T) string
+	// Cover READS THE cover_url OF THE BODY, WHEN CoverBase IS SET IT MUST BE A FILE UNDER CoverBase (THE PUBLIC URL OF THE BUCKET)
+	Cover     func(T) *string
+	CoverBase string
 	// KNOWN ERRORS, TAKEN AND LOCKED SHOW THE SLUG IN THEIR DETAILS
 	NotFound  ErrorRule
 	Published ErrorRule
@@ -65,13 +69,13 @@ func (a Admin[T, P, L, D, M]) Routes() chi.Router {
 		ServeDelete(w, req, a.Delete, a.Published, a.NotFound)
 	})
 	r.Put("/{id}", func(w http.ResponseWriter, req *http.Request) {
-		ServeUpdate[T, P](w, req, a.Invalid, a.Update, a.updateRules)
+		ServeUpdate[T, P](w, req, a.Invalid, a.Update, a.updateRules, a.coverCheck)
 	})
 	r.Get("/{id}", func(w http.ResponseWriter, req *http.Request) {
 		ServeByID(w, req, a.Get, a.NotFound)
 	})
 	r.Post("/", func(w http.ResponseWriter, req *http.Request) {
-		ServeCreate[T, P](w, req, a.Invalid, a.Default, a.Create, a.createRules)
+		ServeCreate[T, P](w, req, a.Invalid, a.Default, a.Create, a.createRules, a.coverCheck)
 	})
 	r.Get("/", func(w http.ResponseWriter, req *http.Request) {
 		ServeList(w, req, a.List)
@@ -94,4 +98,14 @@ func (a Admin[T, P, L, D, M]) updateRules(body T) []ErrorRule {
 func withSlug(rule ErrorRule, slug string) ErrorRule {
 	rule.Details = map[string]string{"slug": slug}
 	return rule
+}
+
+// coverCheck CHECKS THE cover_url OF THE BODY AGAINST CoverBase
+func (a Admin[T, P, L, D, M]) coverCheck(body T) map[string]string {
+	errs := map[string]string{}
+	// SKIP WHEN THIS RESOURCE HAS NO cover_url
+	if a.Cover != nil {
+		validate.StorageURL(errs, "cover_url", a.Cover(body), a.CoverBase)
+	}
+	return errs
 }
