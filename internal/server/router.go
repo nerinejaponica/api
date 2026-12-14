@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -54,9 +55,9 @@ func New(ctx context.Context) (*Server, error) {
 	// INIT HANDLERS AND THEIR DEPENDENCIES
 	queries := db.New(pool)
 	healthHandler := health.NewHandler(pool)
-	songHandler := song.NewHandler(song.NewService(queries))
-	literatureHandler := literature.NewHandler(literature.NewService(queries))
-	postHandler := post.NewHandler(post.NewService(queries))
+	songHandler := song.NewHandler(song.NewService(queries), cfg.Storage.PublicBaseURL)
+	literatureHandler := literature.NewHandler(literature.NewService(queries), cfg.Storage.PublicBaseURL)
+	postHandler := post.NewHandler(post.NewService(queries), cfg.Storage.PublicBaseURL)
 	artistHandler := artist.NewHandler(queries)
 	sourceHandler := source.NewHandler(queries)
 	tagHandler := tag.NewHandler(queries)
@@ -69,6 +70,9 @@ func New(ctx context.Context) (*Server, error) {
 	var signer upload.Signer
 	if cfg.Storage.Enabled() {
 		signer = storage.New(cfg.Storage)
+	} else {
+		// SAY SO IN THE LOG BECAUSE cover_url THEN ACCEPTS ANY URL, WHICH IS A MISTAKE IN PRODUCTION
+		slog.Warn("R2 belum disetel: upload nonaktif dan cover_url menerima URL apa pun")
 	}
 	uploadHandler := upload.NewHandler(upload.NewService(signer, time.Now, upload.NewID))
 

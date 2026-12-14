@@ -7,11 +7,13 @@ import (
 )
 
 type Handler struct {
-	svc *Service
+	svc       *Service
+	coverBase string
 }
 
-func NewHandler(svc *Service) *Handler {
-	return &Handler{svc: svc}
+// NewHandler BUILDS THE HANDLER, coverBase IS THE PUBLIC URL OF THE BUCKET AND IS EMPTY WHEN UPLOADS ARE NOT SET UP
+func NewHandler(svc *Service, coverBase string) *Handler {
+	return &Handler{svc: svc, coverBase: coverBase}
 }
 
 func (h *Handler) Routes() chi.Router {
@@ -20,6 +22,8 @@ func (h *Handler) Routes() chi.Router {
 
 func (h *Handler) AdminRoutes() chi.Router {
 	r := httpx.Admin[SaveRequest, *SaveRequest, Response, DetailResponse, DetailResponse]{
+		Cover:     func(req SaveRequest) *string { return req.CoverURL },
+		CoverBase: h.coverBase,
 		Invalid:   constant.MsgLiteratureInvalid,
 		Slug:      func(req SaveRequest) string { return req.Slug },
 		Default:   (*SaveRequest).DefaultStatus,
