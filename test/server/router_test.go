@@ -20,6 +20,26 @@ func newServer(t *testing.T) *server.Server {
 	t.Setenv("JWT_SECRET", routerSecret)
 	t.Setenv("JWT_TTL", "")
 	t.Setenv("COOKIE_SECURE", "")
+	for _, name := range []string{"R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_PUBLIC_BASE_URL"} {
+		t.Setenv(name, "")
+	}
+	srv, err := server.New(context.Background())
+	if err != nil {
+		t.Fatalf("server.New: %v", err)
+	}
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func newServerWithStorage(t *testing.T) *server.Server {
+	t.Helper()
+	t.Setenv("DATABASE_URL", "postgres://127.0.0.1:1/none")
+	t.Setenv("JWT_SECRET", routerSecret)
+	t.Setenv("R2_ACCOUNT_ID", "account")
+	t.Setenv("R2_ACCESS_KEY_ID", "key-id")
+	t.Setenv("R2_SECRET_ACCESS_KEY", strings.Repeat("s", 40))
+	t.Setenv("R2_BUCKET", "bucket")
+	t.Setenv("R2_PUBLIC_BASE_URL", "https://cdn.example.com")
 	srv, err := server.New(context.Background())
 	if err != nil {
 		t.Fatalf("server.New: %v", err)
@@ -60,6 +80,7 @@ var adminRequests = []struct{ method, path string }{
 	{http.MethodPut, "/api/admin/sources/1"},
 	{http.MethodDelete, "/api/admin/tags/1"},
 	{http.MethodPut, "/api/admin/settings"},
+	{http.MethodPost, "/api/admin/uploads"},
 	{http.MethodGet, "/api/admin/does-not-exist"},
 }
 
@@ -87,6 +108,24 @@ func TestRouter_AdminRouteLetsLoggedInAdminPastAuth(t *testing.T) {
 
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("status = %d, want 400 from the handler, not 401 from the middleware", rec.Code)
+	}
+}
+
+func TestRouter_UploadsAnswer503WhenStorageIsNotSetUp(t *testing.T) {
+	rec := send(newServer(t), http.MethodPost, "/api/admin/uploads", `{"kind":"song","content_type":"image/png","size":10}`, validCookie())
+
+	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), `"storage_disabled"`) {
+		t.Errorf("status = %d, body = %s, want 503 storage_disabled", rec.Code, rec.Body.String())
+	}
+}
+
+func TestRouter_UploadsSignAnUrlWhenStorageIsSetUp(t *testing.T) {
+	rec := send(newServerWithStorage(t), http.MethodPost, "/api/admin/uploads", `{"kind":"song","content_type":"image/png","size":10}`, validCookie())
+
+	body := rec.Body.String()
+	if rec.Code != http.StatusCreated || !strings.Contains(body, `"upload_url":"https://account.r2.cloudflarestorage.com/bucket/songs/`) ||
+		!strings.Contains(body, `"public_url":"https://cdn.example.com/songs/`) {
+		t.Errorf("status = %d, body = %s, want 201 with a signed R2 url and a public url", rec.Code, body)
 	}
 }
 
