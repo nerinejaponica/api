@@ -83,12 +83,14 @@ const (
 	MsgBodyInvalidJSON  = "JSON tidak valid: %w"
 	MsgBodySingleObject = "body request hanya boleh berisi satu objek JSON"
 
-	MsgDatabaseURLRequired = "config: DATABASE_URL wajib diisi"
-	MsgDatabaseURLInvalid  = "server: DATABASE_URL tidak bisa dibaca"
-	MsgJWTSecretRequired   = "config: JWT_SECRET wajib diisi minimal %d karakter"
-	MsgJWTTTLInvalid       = "config: JWT_TTL harus durasi positif, contoh 24h"
-	MsgCookieSecureInvalid = "config: COOKIE_SECURE harus true atau false"
-	MsgPoolCreateFailed    = "server: gagal membuat pool database: %w"
+	MsgDatabaseURLRequired    = "config: DATABASE_URL wajib diisi"
+	MsgDatabaseURLInvalid     = "server: DATABASE_URL tidak bisa dibaca"
+	MsgJWTSecretRequired      = "config: JWT_SECRET wajib diisi minimal %d karakter"
+	MsgJWTTTLInvalid          = "config: JWT_TTL harus durasi positif, contoh 24h"
+	MsgCookieSecureInvalid    = "config: COOKIE_SECURE harus true atau false"
+	MsgR2Incomplete           = "config: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET dan R2_PUBLIC_BASE_URL harus diisi semua atau dikosongkan semua"
+	MsgR2PublicBaseURLInvalid = "config: R2_PUBLIC_BASE_URL harus URL http(s) lengkap, contoh https://cdn.example.com"
+	MsgPoolCreateFailed       = "server: gagal membuat pool database: %w"
 )
 
 const (

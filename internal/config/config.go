@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -14,6 +15,8 @@ import (
 const (
 	MinJWTSecretLength = 32
 	DefaultJWTTTL      = 24 * time.Hour
+
+	storageSettingCount = 5
 )
 
 type Config struct {
@@ -22,6 +25,21 @@ type Config struct {
 	JWTSecret      string
 	JWTTTL         time.Duration
 	CookieSecure   bool
+	Storage        Storage
+}
+
+// Storage HOLDS THE CLOUDFLARE R2 SETTINGS, ALL EMPTY MEANS UPLOADS ARE NOT SET UP
+type Storage struct {
+	AccountID       string
+	AccessKeyID     string
+	SecretAccessKey string
+	Bucket          string
+	PublicBaseURL   string
+}
+
+// Enabled REPORTS WHETHER R2 IS SET UP
+func (s Storage) Enabled() bool {
+	return s.AccountID != ""
 }
 
 func Load() (Config, error) {
@@ -57,7 +75,50 @@ func Load() (Config, error) {
 		}
 		cfg.CookieSecure = secure
 	}
+	// READ OPTIONAL R2 SETTINGS
+	storage, err := loadStorage()
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.Storage = storage
 	return cfg, nil
+}
+
+func loadStorage() (Storage, error) {
+	// GET R2 SETTINGS FROM ENVIRONMENT
+	storage := Storage{
+		AccountID:       os.Getenv("R2_ACCOUNT_ID"),
+		AccessKeyID:     os.Getenv("R2_ACCESS_KEY_ID"),
+		SecretAccessKey: os.Getenv("R2_SECRET_ACCESS_KEY"),
+		Bucket:          os.Getenv("R2_BUCKET"),
+		PublicBaseURL:   strings.TrimRight(os.Getenv("R2_PUBLIC_BASE_URL"), "/"),
+	}
+	// NONE SET MEANS UPLOADS ARE OFF, THE REST OF THE API STILL RUNS
+	set := countNonEmpty(storage.AccountID, storage.AccessKeyID, storage.SecretAccessKey, storage.Bucket, storage.PublicBaseURL)
+	if set == 0 {
+		return Storage{}, nil
+	}
+	// PARTLY SET IS A MISTAKE, FAIL AT STARTUP INSTEAD OF AT THE FIRST UPLOAD
+	if set < storageSettingCount {
+		return Storage{}, errors.New(constant.MsgR2Incomplete)
+	}
+	// THE PUBLIC URL IS PREPENDED TO EVERY FILE KEY, SO IT MUST BE AN ABSOLUTE HTTP(S) URL
+	base, err := url.Parse(storage.PublicBaseURL)
+	if err != nil || (base.Scheme != "https" && base.Scheme != "http") || base.Host == "" {
+		return Storage{}, errors.New(constant.MsgR2PublicBaseURLInvalid)
+	}
+	return storage, nil
+}
+
+func countNonEmpty(values ...string) int {
+	// COUNT THE VALUES THAT ARE NOT EMPTY
+	count := 0
+	for _, value := range values {
+		if value != "" {
+			count++
+		}
+	}
+	return count
 }
 
 func splitList(raw string) []string {
