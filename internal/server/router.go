@@ -80,21 +80,26 @@ func New(ctx context.Context) (*Server, error) {
 	r.Route("/api", func(r chi.Router) {
 		r.Get("/health", healthHandler.Get)
 		r.Mount("/songs", songHandler.Routes())
-		r.Mount("/admin/songs", songHandler.AdminRoutes())
 		r.Mount("/literature", literatureHandler.Routes())
-		r.Mount("/admin/literature", literatureHandler.AdminRoutes())
 		r.Mount("/posts", postHandler.Routes())
-		r.Mount("/admin/posts", postHandler.AdminRoutes())
 		r.Mount("/artists", artistHandler.Routes())
-		r.Mount("/admin/artists", artistHandler.AdminRoutes())
 		r.Mount("/sources", sourceHandler.Routes())
-		r.Mount("/admin/sources", sourceHandler.AdminRoutes())
 		r.Mount("/tags", tagHandler.Routes())
-		r.Mount("/admin/tags", tagHandler.AdminRoutes())
 		r.Mount("/settings", settingHandler.Routes())
-		r.Mount("/admin/settings", settingHandler.AdminRoutes())
 		r.Mount("/latest", latestHandler.Routes())
 		r.Mount("/auth", authHandler.Routes())
+
+		// EVERYTHING UNDER /api/admin NEEDS A LOGIN, SO A NEW ADMIN ROUTE CANNOT BE LEFT OPEN BY ACCIDENT
+		r.Route("/admin", func(r chi.Router) {
+			r.Use(middleware.RequireAuth(issuer))
+			r.Mount("/songs", songHandler.AdminRoutes())
+			r.Mount("/literature", literatureHandler.AdminRoutes())
+			r.Mount("/posts", postHandler.AdminRoutes())
+			r.Mount("/artists", artistHandler.AdminRoutes())
+			r.Mount("/sources", sourceHandler.AdminRoutes())
+			r.Mount("/tags", tagHandler.AdminRoutes())
+			r.Mount("/settings", settingHandler.AdminRoutes())
+		})
 	})
 
 	return &Server{router: r, pool: pool}, nil
