@@ -164,3 +164,20 @@ func TestNew_FailsWhenDatabaseURLCannotBeParsed(t *testing.T) {
 		t.Errorf("err = %v, want a generic error that does not echo the URL", err)
 	}
 }
+
+func TestRouter_CoverOutsideStorageIsRefusedWhenStorageIsSetUp(t *testing.T) {
+	srv := newServerWithStorage(t)
+	bodies := map[string]string{
+		"/api/admin/songs":      `{"slug":"a","title_ja":"A","cover_url":"https://x.test/a.jpg"}`,
+		"/api/admin/literature": `{"slug":"a","title_ja":"A","cover_url":"https://x.test/a.jpg"}`,
+		"/api/admin/posts":      `{"slug":"a","title":"A","cover_url":"https://x.test/a.jpg"}`,
+	}
+
+	for target, body := range bodies {
+		rec := send(srv, http.MethodPost, target, body, validCookie())
+
+		if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "cover_url") {
+			t.Errorf("%s: status = %d, body = %s, want 422 with cover_url", target, rec.Code, rec.Body.String())
+		}
+	}
+}
