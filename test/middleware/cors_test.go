@@ -10,7 +10,6 @@ import (
 
 const allowedOrigin = "http://localhost:3000"
 
-// serve SENDS ONE REQUEST THROUGH THE CORS MIDDLEWARE, OPTIONAL ORIGIN HEADER
 func serve(method, origin string) *httptest.ResponseRecorder {
 	handler := middleware.CORS([]string{allowedOrigin})(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -74,5 +73,29 @@ func TestCORS_PreflightFromUnknownOriginReachesRouter(t *testing.T) {
 	}
 	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "" {
 		t.Errorf("allow-origin = %q, want empty", got)
+	}
+}
+
+func TestCORS_AllowedOriginAllowsCredentials(t *testing.T) {
+	rec := serve(http.MethodGet, allowedOrigin)
+
+	if got := rec.Header().Get("Access-Control-Allow-Credentials"); got != "true" {
+		t.Errorf("Allow-Credentials = %q, want true", got)
+	}
+}
+
+func TestCORS_PreflightAllowsCredentials(t *testing.T) {
+	rec := serve(http.MethodOptions, allowedOrigin)
+
+	if got := rec.Header().Get("Access-Control-Allow-Credentials"); got != "true" {
+		t.Errorf("Allow-Credentials = %q, want true", got)
+	}
+}
+
+func TestCORS_UnknownOriginNeverGetsCredentials(t *testing.T) {
+	rec := serve(http.MethodGet, "http://evil.example")
+
+	if got := rec.Header().Get("Access-Control-Allow-Credentials"); got != "" {
+		t.Errorf("Allow-Credentials = %q, want empty", got)
 	}
 }

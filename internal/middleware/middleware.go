@@ -78,6 +78,8 @@ func CORS(allowedOrigins []string) func(http.Handler) http.Handler {
 			// ALLOW THIS ORIGIN, VARY SO CACHES DO NOT MIX ORIGINS
 			w.Header().Add("Vary", "Origin")
 			w.Header().Set("Access-Control-Allow-Origin", origin)
+			// LET THE BROWSER SEND AND ACCEPT THE LOGIN COOKIE, ONLY SAFE BECAUSE THE ORIGIN IS NEVER A WILDCARD
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
 
 			// ANSWER PREFLIGHT HERE, DO NOT PASS IT TO THE ROUTER
 			if r.Method == http.MethodOptions {
