@@ -199,3 +199,73 @@ func TestIDs_RepeatedIDIsRejected(t *testing.T) {
 		t.Errorf("errs = %v, want duplicate id", errs)
 	}
 }
+
+func TestStorageURL_EmptyBaseAcceptsAnyURL(t *testing.T) {
+	errs := map[string]string{}
+
+	validate.StorageURL(errs, "cover_url", strPtr("https://x.test/a.jpg"), "")
+
+	if len(errs) != 0 {
+		t.Errorf("errs = %v, want none", errs)
+	}
+}
+
+func TestStorageURL_NilValueAddsNoError(t *testing.T) {
+	errs := map[string]string{}
+
+	validate.StorageURL(errs, "cover_url", nil, "https://pub.r2.dev")
+
+	if len(errs) != 0 {
+		t.Errorf("errs = %v, want none", errs)
+	}
+}
+
+func TestStorageURL_FileUnderBaseAddsNoError(t *testing.T) {
+	errs := map[string]string{}
+
+	validate.StorageURL(errs, "cover_url", strPtr("https://pub.r2.dev/songs/2026/a.jpg"), "https://pub.r2.dev")
+
+	if len(errs) != 0 {
+		t.Errorf("errs = %v, want none", errs)
+	}
+}
+
+func TestStorageURL_OtherHostAddsError(t *testing.T) {
+	errs := map[string]string{}
+
+	validate.StorageURL(errs, "cover_url", strPtr("https://x.test/a.jpg"), "https://pub.r2.dev")
+
+	if errs["cover_url"] != constant.MsgCoverURLStorage {
+		t.Errorf("errs = %v, want the storage message", errs)
+	}
+}
+
+func TestStorageURL_HostThatOnlyStartsWithBaseAddsError(t *testing.T) {
+	errs := map[string]string{}
+
+	validate.StorageURL(errs, "cover_url", strPtr("https://pub.r2.dev.evil.test/a.jpg"), "https://pub.r2.dev")
+
+	if errs["cover_url"] != constant.MsgCoverURLStorage {
+		t.Errorf("errs = %v, want the storage message", errs)
+	}
+}
+
+func TestStorageURL_BaseWithoutFileAddsError(t *testing.T) {
+	errs := map[string]string{}
+
+	validate.StorageURL(errs, "cover_url", strPtr("https://pub.r2.dev/"), "https://pub.r2.dev")
+
+	if errs["cover_url"] != constant.MsgCoverURLStorage {
+		t.Errorf("errs = %v, want the storage message", errs)
+	}
+}
+
+func TestStorageURL_KeepsTheFirstErrorOfAField(t *testing.T) {
+	errs := map[string]string{"cover_url": "maksimal 500 karakter"}
+
+	validate.StorageURL(errs, "cover_url", strPtr("https://x.test/a.jpg"), "https://pub.r2.dev")
+
+	if errs["cover_url"] != "maksimal 500 karakter" {
+		t.Errorf("errs = %v, want the earlier error kept", errs)
+	}
+}
