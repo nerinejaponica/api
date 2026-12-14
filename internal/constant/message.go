@@ -63,6 +63,7 @@ const (
 	MsgSourceKindInvalid = "harus anime, game, album, atau lainnya"
 
 	MsgFieldRequired    = "wajib diisi"
+	MsgCoverURLStorage  = "harus berupa URL gambar yang diunggah lewat /api/admin/uploads"
 	MsgSlugFormat       = "hanya huruf kecil, angka, dan tanda hubung (contoh: izayoi-lionheart)"
 	MsgInvalidStatus    = "harus draft atau published"
 	MsgYearRangeFmt     = "harus antara %d dan %d"

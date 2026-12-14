@@ -61,6 +61,22 @@ func CheckLen(errs map[string]string, field string, value *string, max int) {
 	}
 }
 
+// StorageURL ADDS AN ERROR WHEN THE URL IS NOT A FILE UNDER base, AN EMPTY base MEANS UPLOADS ARE NOT SET UP SO ANY URL IS ACCEPTED, IT NEVER REPLACES AN EARLIER ERROR OF THE SAME FIELD
+func StorageURL(errs map[string]string, field string, value *string, base string) {
+	if base == "" || value == nil {
+		return
+	}
+	// THE SLASH AFTER base STOPS A HOST LIKE base.evil.com FROM PASSING AS base
+	prefix := base + "/"
+	if strings.HasPrefix(*value, prefix) && len(*value) > len(prefix) {
+		return
+	}
+	// KEEP THE FIRST ERROR OF A FIELD
+	if _, taken := errs[field]; !taken {
+		errs[field] = constant.MsgCoverURLStorage
+	}
+}
+
 // Slug ADDS AN ERROR FOR THE slug FIELD WHEN THE SLUG BREAKS A RULE
 func Slug(errs map[string]string, slug string) {
 	if msg := SlugError(slug); msg != "" {
