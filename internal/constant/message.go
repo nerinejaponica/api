@@ -51,6 +51,12 @@ const (
 	MsgSettingsInvalid  = "Pengaturan situs tidak valid."
 	MsgSettingKeyFormat = "key hanya huruf kecil, angka, dan garis bawah"
 
+	MsgUploadInvalid     = "Data upload tidak valid."
+	MsgUploadKindInvalid = "harus song, literature, atau post"
+	MsgUploadTypeInvalid = "harus image/jpeg, image/png, atau image/webp"
+	MsgUploadSizeFmt     = "harus antara 1 dan %d byte"
+	MsgStorageDisabled   = "Upload gambar belum diaktifkan di server."
+
 	MsgTaxonomyNotFound = "data tidak ditemukan"
 	MsgTaxonomyInUse    = "data masih dipakai"
 
