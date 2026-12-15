@@ -1,0 +1,50 @@
+# LOCAL STACK: caddy (ENTRY POINT) -> web (FRONTEND PLACEHOLDER) AND api (BACKEND)
+# OPEN http://localhost:8088, THE api AND web CONTAINERS ARE NOT REACHABLE FROM OUTSIDE ON PURPOSE
+name: nerinejaponica
+
+services:
+  api:
+    build: .
+    image: nerinejaponica-api:local
+    # COMPOSE STRIPS THE QUOTES OF .env VALUES, docker run --env-file DOES NOT
+    env_file: .env
+    restart: unless-stopped
+    # THE SERVER WRITES NOTHING TO DISK AND NEEDS NO LINUX CAPABILITY
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    expose: ["8080"]
+
+  # PLACEHOLDER UNTIL THE REAL FRONTEND EXISTS, IT CALLS THE api CONTAINER BY SERVICE NAME
+  web:
+    image: gcr.io/distroless/nodejs22-debian12:nonroot
+    command: ["/app/server.js"]
+    environment:
+      API_URL: http://api:8080
+    volumes:
+      - ./deploy/web-placeholder:/app:ro
+    depends_on: [api]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    expose: ["3000"]
+
+  caddy:
+    image: caddy:2-alpine
+    # ":80" MEANS PLAIN HTTP FOR LOCAL USE, A DOMAIN NAME MAKES CADDY GET A CERTIFICATE BY ITSELF
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "8088:80"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api, web]
+    restart: unless-stopped
+
+volumes:
+  # KEEPS THE CERTIFICATES BETWEEN RESTARTS
+  caddy_data:
+  caddy_config:

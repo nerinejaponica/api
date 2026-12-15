@@ -1,0 +1,12 @@
+# SITE ADDRESS COMES FROM THE ENVIRONMENT, ":80" IS THE LOCAL DEFAULT
+{$SITE_ADDRESS::80} {
+	# SEND API CALLS TO THE BACKEND
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	# EVERYTHING ELSE GOES TO THE FRONTEND
+	handle {
+		reverse_proxy web:3000
+	}
+}
