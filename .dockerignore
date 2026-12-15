@@ -1,0 +1,27 @@
+# SECRETS MUST NEVER ENTER THE BUILD CONTEXT
+.env
+.env.*
+!.env.example
+
+# VERSION CONTROL AND CI
+.git
+.github
+
+# NOT NEEDED TO BUILD THE BINARIES
+test
+scripts
+deploy
+docker-compose.yml
+coverage.out
+sonar-project.properties
+*.md
+
+# LOCAL DATA
+backups
+exports
+*.dump
+*.sql.gz
+
+# DOCKER FILES THEMSELVES
+Dockerfile
+.dockerignore
