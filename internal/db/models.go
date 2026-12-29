@@ -12,9 +12,10 @@ import (
 )
 
 type AdminUser struct {
-	ID           int64
-	Email        string
-	PasswordHash string
+	ID                int64
+	Email             string
+	PasswordHash      string
+	PasswordChangedAt *time.Time
 }
 
 type Artist struct {
@@ -52,6 +53,13 @@ type LoginAttempt struct {
 	ID          int64
 	Email       string
 	AttemptedAt time.Time
+}
+
+type PasswordResetToken struct {
+	AdminID   int64
+	TokenHash string
+	ExpiresAt time.Time
+	CreatedAt time.Time
 }
 
 type Post struct {

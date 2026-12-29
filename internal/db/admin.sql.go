@@ -30,7 +30,7 @@ func (q *Queries) CountLoginAttempts(ctx context.Context, arg CountLoginAttempts
 const createAdmin = `-- name: CreateAdmin :one
 INSERT INTO admin_users (email, password_hash)
 VALUES ($1, $2)
-RETURNING id, email, password_hash
+RETURNING id, email, password_hash, password_changed_at
 `
 
 type CreateAdminParams struct {
@@ -41,7 +41,12 @@ type CreateAdminParams struct {
 func (q *Queries) CreateAdmin(ctx context.Context, arg CreateAdminParams) (AdminUser, error) {
 	row := q.db.QueryRow(ctx, createAdmin, arg.Email, arg.PasswordHash)
 	var i AdminUser
-	err := row.Scan(&i.ID, &i.Email, &i.PasswordHash)
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.PasswordChangedAt,
+	)
 	return i, err
 }
 
@@ -73,12 +78,84 @@ func (q *Queries) DeleteOldLoginAttempts(ctx context.Context, before time.Time) 
 }
 
 const getAdminByEmail = `-- name: GetAdminByEmail :one
-SELECT id, email, password_hash FROM admin_users WHERE email = $1
+SELECT id, email, password_hash, password_changed_at FROM admin_users WHERE email = $1
 `
 
 func (q *Queries) GetAdminByEmail(ctx context.Context, email string) (AdminUser, error) {
 	row := q.db.QueryRow(ctx, getAdminByEmail, email)
 	var i AdminUser
-	err := row.Scan(&i.ID, &i.Email, &i.PasswordHash)
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.PasswordHash,
+		&i.PasswordChangedAt,
+	)
 	return i, err
+}
+
+const getAdminPasswordChangedAt = `-- name: GetAdminPasswordChangedAt :one
+SELECT password_changed_at FROM admin_users WHERE id = $1
+`
+
+func (q *Queries) GetAdminPasswordChangedAt(ctx context.Context, id int64) (*time.Time, error) {
+	row := q.db.QueryRow(ctx, getAdminPasswordChangedAt, id)
+	var password_changed_at *time.Time
+	err := row.Scan(&password_changed_at)
+	return password_changed_at, err
+}
+
+const resetAdminPassword = `-- name: ResetAdminPassword :one
+WITH used AS (
+    DELETE FROM password_reset_tokens
+    WHERE token_hash = $3 AND expires_at > $2::timestamptz
+    RETURNING admin_id
+)
+UPDATE admin_users
+SET password_hash = $1, password_changed_at = $2::timestamptz
+FROM used
+WHERE admin_users.id = used.admin_id
+RETURNING admin_users.email
+`
+
+type ResetAdminPasswordParams struct {
+	PasswordHash string
+	ChangedAt    time.Time
+	TokenHash    string
+}
+
+func (q *Queries) ResetAdminPassword(ctx context.Context, arg ResetAdminPasswordParams) (string, error) {
+	row := q.db.QueryRow(ctx, resetAdminPassword, arg.PasswordHash, arg.ChangedAt, arg.TokenHash)
+	var email string
+	err := row.Scan(&email)
+	return email, err
+}
+
+const savePasswordResetToken = `-- name: SavePasswordResetToken :execrows
+INSERT INTO password_reset_tokens (admin_id, token_hash, expires_at, created_at)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (admin_id) DO UPDATE
+SET token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at, created_at = EXCLUDED.created_at
+WHERE password_reset_tokens.created_at <= $5::timestamptz
+`
+
+type SavePasswordResetTokenParams struct {
+	AdminID        int64
+	TokenHash      string
+	ExpiresAt      time.Time
+	CreatedAt      time.Time
+	CooldownBefore time.Time
+}
+
+func (q *Queries) SavePasswordResetToken(ctx context.Context, arg SavePasswordResetTokenParams) (int64, error) {
+	result, err := q.db.Exec(ctx, savePasswordResetToken,
+		arg.AdminID,
+		arg.TokenHash,
+		arg.ExpiresAt,
+		arg.CreatedAt,
+		arg.CooldownBefore,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
