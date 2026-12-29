@@ -17,5 +17,7 @@ const (
 	CodeNotFound            = "not_found"
 	CodeMethodNotAllowed    = "method_not_allowed"
 	CodeStorageDisabled     = "storage_disabled"
+	CodeMailDisabled        = "mail_disabled"
+	CodeInvalidResetLink    = "invalid_reset_link"
 	CodeServerInitFailed    = "server_init_failed"
 )
