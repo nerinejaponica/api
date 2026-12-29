@@ -14,6 +14,12 @@ import (
 
 var routerSecret = strings.Repeat("k", 32)
 
+type aliveSessions struct{}
+
+func (aliveSessions) GetAdminPasswordChangedAt(context.Context, int64) (*time.Time, error) {
+	return nil, nil
+}
+
 func newServer(t *testing.T) *server.Server {
 	t.Helper()
 	t.Setenv("DATABASE_URL", "postgres://127.0.0.1:1/none")
@@ -23,7 +29,7 @@ func newServer(t *testing.T) *server.Server {
 	for _, name := range []string{"R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_PUBLIC_BASE_URL"} {
 		t.Setenv(name, "")
 	}
-	srv, err := server.New(context.Background())
+	srv, err := server.New(context.Background(), server.WithSessionStore(aliveSessions{}))
 	if err != nil {
 		t.Fatalf("server.New: %v", err)
 	}
@@ -40,7 +46,7 @@ func newServerWithStorage(t *testing.T) *server.Server {
 	t.Setenv("R2_SECRET_ACCESS_KEY", strings.Repeat("s", 40))
 	t.Setenv("R2_BUCKET", "bucket")
 	t.Setenv("R2_PUBLIC_BASE_URL", "https://cdn.example.com")
-	srv, err := server.New(context.Background())
+	srv, err := server.New(context.Background(), server.WithSessionStore(aliveSessions{}))
 	if err != nil {
 		t.Fatalf("server.New: %v", err)
 	}
@@ -179,5 +185,25 @@ func TestRouter_CoverOutsideStorageIsRefusedWhenStorageIsSetUp(t *testing.T) {
 		if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "cover_url") {
 			t.Errorf("%s: status = %d, body = %s, want 422 with cover_url", target, rec.Code, rec.Body.String())
 		}
+	}
+}
+
+func TestRouter_ForgotPasswordAnswers503WhenMailIsNotSetUp(t *testing.T) {
+	t.Setenv("MAIL_DRIVER", "")
+
+	rec := send(newServer(t), http.MethodPost, "/api/auth/forgot-password", `{"email":"admin@example.com"}`, "")
+
+	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), `"mail_disabled"`) {
+		t.Errorf("status = %d, body = %s, want 503 mail_disabled", rec.Code, rec.Body.String())
+	}
+}
+
+func TestNew_BuildsEveryMailDriver(t *testing.T) {
+	t.Setenv("RESEND_API_KEY", "key")
+	t.Setenv("MAIL_FROM", "cms@example.com")
+	t.Setenv("CMS_URL", "https://cms.example.com")
+	for _, driver := range []string{"console", "resend"} {
+		t.Setenv("MAIL_DRIVER", driver)
+		newServer(t)
 	}
 }

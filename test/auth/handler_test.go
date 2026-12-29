@@ -28,7 +28,9 @@ func newAuthHandler(t *testing.T, secure bool) (http.Handler, *mock.MockQuerier)
 	t.Helper()
 	querier := mock.NewMockQuerier(gomock.NewController(t))
 	now := func() time.Time { return fixedNow }
-	handler := auth.NewHandler(auth.NewLoginService(querier, now), auth.NewIssuer(testSecret, 24*time.Hour, now), secure)
+	sessions := auth.NewSessions(auth.NewIssuer(testSecret, 24*time.Hour, now), querier)
+	reset := auth.NewResetService(querier, &fakeMailer{}, "https://cms.example.com", now)
+	handler := auth.NewHandler(auth.NewLoginService(querier, now), reset, sessions, secure)
 	return handler.Routes(), querier
 }
 
@@ -166,7 +168,8 @@ func TestHandlerLogout_ExpiresCookie(t *testing.T) {
 }
 
 func TestHandlerMe_ReturnsAdminOfCookie(t *testing.T) {
-	h, _ := newAuthHandler(t, true)
+	h, querier := newAuthHandler(t, true)
+	querier.EXPECT().GetAdminPasswordChangedAt(gomock.Any(), int64(7)).Return(nil, nil)
 	token, _, _ := newIssuer(testSecret, fixedNow).Issue(7, "admin@example.com")
 	req := httptest.NewRequest(http.MethodGet, "/me", nil)
 	req.AddCookie(&http.Cookie{Name: auth.CookieName, Value: token})
@@ -186,5 +189,71 @@ func TestHandlerMe_WithoutValidCookieIs401(t *testing.T) {
 
 	if body := fixture.DecodeError(t, rec); rec.Code != http.StatusUnauthorized || body.Error.Code != "unauthorized" {
 		t.Errorf("status = %d, code = %q, want 401 unauthorized", rec.Code, body.Error.Code)
+	}
+}
+
+func TestHandlerForgotPassword_KnownEmailIs204(t *testing.T) {
+	h, querier := newAuthHandler(t, true)
+	querier.EXPECT().GetAdminByEmail(gomock.Any(), "admin@example.com").Return(loginAdmin(), nil)
+	querier.EXPECT().SavePasswordResetToken(gomock.Any(), gomock.Any()).Return(int64(1), nil)
+
+	rec := fixture.Send(h, http.MethodPost, "/forgot-password", `{"email":" Admin@Example.com "}`)
+
+	if rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
+		t.Errorf("status = %d, body = %s, want an empty 204", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandlerForgotPassword_UnknownEmailIsTheSame204(t *testing.T) {
+	h, querier := newAuthHandler(t, true)
+	querier.EXPECT().GetAdminByEmail(gomock.Any(), gomock.Any()).Return(db.AdminUser{}, pgx.ErrNoRows)
+
+	rec := fixture.Send(h, http.MethodPost, "/forgot-password", `{"email":"nobody@example.com"}`)
+
+	if rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
+		t.Errorf("status = %d, body = %s, want an empty 204", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandlerForgotPassword_BadEmailIs422(t *testing.T) {
+	h, _ := newAuthHandler(t, true)
+
+	rec := fixture.Send(h, http.MethodPost, "/forgot-password", `{"email":"not an address"}`)
+
+	if body := fixture.DecodeError(t, rec); rec.Code != http.StatusUnprocessableEntity || body.Error.Details["email"] == "" {
+		t.Errorf("status = %d, details = %v, want 422 on email", rec.Code, body.Error.Details)
+	}
+}
+
+func TestHandlerResetPassword_Is204(t *testing.T) {
+	h, querier := newAuthHandler(t, true)
+	querier.EXPECT().ResetAdminPassword(gomock.Any(), gomock.Any()).Return("admin@example.com", nil)
+	querier.EXPECT().DeleteLoginAttempts(gomock.Any(), "admin@example.com").Return(nil)
+
+	rec := fixture.Send(h, http.MethodPost, "/reset-password", `{"token":"abc","password":"a brand new password"}`)
+
+	if rec.Code != http.StatusNoContent {
+		t.Errorf("status = %d, body = %s, want 204", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandlerResetPassword_DeadTokenIs400(t *testing.T) {
+	h, querier := newAuthHandler(t, true)
+	querier.EXPECT().ResetAdminPassword(gomock.Any(), gomock.Any()).Return("", pgx.ErrNoRows)
+
+	rec := fixture.Send(h, http.MethodPost, "/reset-password", `{"token":"abc","password":"a brand new password"}`)
+
+	if body := fixture.DecodeError(t, rec); rec.Code != http.StatusBadRequest || body.Error.Code != "invalid_reset_link" {
+		t.Errorf("status = %d, code = %q, want 400 invalid_reset_link", rec.Code, body.Error.Code)
+	}
+}
+
+func TestHandlerResetPassword_ShortPasswordIs422(t *testing.T) {
+	h, _ := newAuthHandler(t, true)
+
+	rec := fixture.Send(h, http.MethodPost, "/reset-password", `{"token":"abc","password":"short"}`)
+
+	if body := fixture.DecodeError(t, rec); rec.Code != http.StatusUnprocessableEntity || body.Error.Details["password"] == "" {
+		t.Errorf("status = %d, details = %v, want 422 on password", rec.Code, body.Error.Details)
 	}
 }

@@ -15,6 +15,8 @@ var ErrTokenInvalid = errors.New("token invalid")
 type Claims struct {
 	AdminID int64
 	Email   string
+	// ZERO WHEN THE TOKEN HAS NO ISSUE TIME
+	IssuedAt time.Time
 }
 
 type tokenClaims struct {
@@ -70,7 +72,11 @@ func (i Issuer) Parse(token string) (Claims, error) {
 	if err != nil || id < 1 {
 		return Claims{}, ErrTokenInvalid
 	}
-	return Claims{AdminID: id, Email: parsed.Email}, nil
+	claims := Claims{AdminID: id, Email: parsed.Email}
+	if parsed.IssuedAt != nil {
+		claims.IssuedAt = parsed.IssuedAt.Time
+	}
+	return claims, nil
 }
 
 // FromRequest READS THE LOGIN TOKEN FROM THE COOKIE OF THE REQUEST AND RETURNS ITS CLAIMS

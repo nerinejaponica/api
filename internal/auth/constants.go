@@ -19,3 +19,11 @@ const (
 	LoginWindow      = 15 * time.Minute
 	MaxEmailLength   = 254
 )
+
+const (
+	ResetTokenTTL = 30 * time.Minute
+	// ONE EMAIL PER ADMIN IN THIS TIME, SO NOBODY CAN FLOOD AN INBOX
+	ResetCooldown       = time.Minute
+	resetTokenBytes     = 32
+	maxResetTokenLength = 256
+)

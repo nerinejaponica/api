@@ -1,6 +1,7 @@
 package middleware_test
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -93,5 +94,24 @@ func TestAdminFrom_WithoutMiddlewareReturnsFalse(t *testing.T) {
 
 	if _, ok := middleware.AdminFrom(req.Context()); ok {
 		t.Error("ok = true, want false when no middleware ran")
+	}
+}
+
+type brokenSessions struct{}
+
+func (brokenSessions) FromRequest(*http.Request) (auth.Claims, error) {
+	return auth.Claims{}, errors.New("db down")
+}
+
+func TestRequireAuth_DatabaseErrorIs500AndStopsTheRequest(t *testing.T) {
+	handler := middleware.RequireAuth(brokenSessions{})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("handler ran, want the request refused")
+	}))
+	rec := httptest.NewRecorder()
+
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/admin/songs", nil))
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500", rec.Code)
 	}
 }

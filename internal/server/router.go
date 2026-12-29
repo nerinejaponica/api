@@ -22,6 +22,7 @@ import (
 	"github.com/nerinejaponica/api/internal/landing"
 	"github.com/nerinejaponica/api/internal/latest"
 	"github.com/nerinejaponica/api/internal/literature"
+	"github.com/nerinejaponica/api/internal/mail"
 	"github.com/nerinejaponica/api/internal/middleware"
 	"github.com/nerinejaponica/api/internal/post"
 	"github.com/nerinejaponica/api/internal/setting"
@@ -39,7 +40,19 @@ type Server struct {
 	pool   *pgxpool.Pool
 }
 
-func New(ctx context.Context) (*Server, error) {
+// Option CHANGES HOW New BUILDS THE SERVER
+type Option func(*options)
+
+type options struct {
+	sessions auth.SessionStore
+}
+
+// WithSessionStore REPLACES THE DATABASE IN THE SESSION CHECK, FOR TESTS WITHOUT A DATABASE
+func WithSessionStore(store auth.SessionStore) Option {
+	return func(o *options) { o.sessions = store }
+}
+
+func New(ctx context.Context, opts ...Option) (*Server, error) {
 	// LOAD CONFIGURATION
 	cfg, err := config.Load()
 	if err != nil {
@@ -64,7 +77,13 @@ func New(ctx context.Context) (*Server, error) {
 	settingHandler := setting.NewHandler(setting.NewService(queries))
 	latestHandler := latest.NewHandler(latest.NewService(queries))
 	issuer := auth.NewIssuer(cfg.JWTSecret, cfg.JWTTTL, time.Now)
-	authHandler := auth.NewHandler(auth.NewLoginService(queries, time.Now), issuer, cfg.CookieSecure)
+	o := options{sessions: queries}
+	for _, opt := range opts {
+		opt(&o)
+	}
+	sessions := auth.NewSessions(issuer, o.sessions)
+	resetService := auth.NewResetService(queries, newMailer(cfg.Mail), cfg.Mail.CMSURL, time.Now)
+	authHandler := auth.NewHandler(auth.NewLoginService(queries, time.Now), resetService, sessions, cfg.CookieSecure)
 
 	// SIGN UPLOADS ONLY WHEN R2 IS SET UP, WITHOUT A SIGNER THE ENDPOINT ANSWERS 503
 	var signer upload.Signer
@@ -104,7 +123,7 @@ func New(ctx context.Context) (*Server, error) {
 
 		// EVERYTHING UNDER /api/admin NEEDS A LOGIN, SO A NEW ADMIN ROUTE CANNOT BE LEFT OPEN BY ACCIDENT
 		r.Route("/admin", func(r chi.Router) {
-			r.Use(middleware.RequireAuth(issuer))
+			r.Use(middleware.RequireAuth(sessions))
 			r.Mount("/songs", songHandler.AdminRoutes())
 			r.Mount("/literature", literatureHandler.AdminRoutes())
 			r.Mount("/posts", postHandler.AdminRoutes())
@@ -125,6 +144,20 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) Close() {
 	s.pool.Close()
+}
+
+// newMailer RETURNS nil WHEN EMAIL IS NOT SET UP, THE RESET ENDPOINT THEN ANSWERS 503
+func newMailer(cfg config.Mail) auth.Mailer {
+	switch cfg.Driver {
+	case config.MailDriverResend:
+		return mail.NewResend(mail.ResendURL, cfg.APIKey, cfg.From)
+	case config.MailDriverConsole:
+		// SAY SO IN THE LOG BECAUSE THE RESET LINK IS PRINTED THERE, WHICH IS A MISTAKE IN PRODUCTION
+		slog.Warn("MAIL_DRIVER=console: link reset password ditulis ke log")
+		return mail.Console{}
+	default:
+		return nil
+	}
 }
 
 func newPool(ctx context.Context, url string) (*pgxpool.Pool, error) {
