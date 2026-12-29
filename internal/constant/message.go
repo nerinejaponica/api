@@ -98,6 +98,9 @@ const (
 	MsgR2Incomplete           = "config: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET dan R2_PUBLIC_BASE_URL harus diisi semua atau dikosongkan semua"
 	MsgR2PublicBaseURLInvalid = "config: R2_PUBLIC_BASE_URL harus URL http(s) lengkap, contoh https://cdn.example.com"
 	MsgPoolCreateFailed       = "server: gagal membuat pool database: %w"
+	MsgMailDriverInvalid      = "config: MAIL_DRIVER harus console, resend, atau dikosongkan"
+	MsgMailIncomplete         = "config: MAIL_DRIVER=resend butuh RESEND_API_KEY, MAIL_FROM dan CMS_URL"
+	MsgCMSURLInvalid          = "config: CMS_URL harus URL http(s) lengkap, contoh https://cms.example.com"
 )
 
 const (
@@ -114,4 +117,14 @@ const (
 	MsgEmailTooLong       = "Email maksimal 254 karakter."
 	MsgPasswordTooLong    = "Password maksimal 72 byte."
 	MsgNotLoggedIn        = "Silakan login terlebih dahulu."
+)
+
+const (
+	MsgEmailInvalid        = "email tidak valid"
+	MsgForgotRequestFailed = "Data lupa password tidak valid."
+	MsgResetRequestFailed  = "Data reset password tidak valid."
+	MsgResetLinkInvalid    = "Link reset tidak valid atau sudah kedaluwarsa."
+	MsgMailDisabled        = "Pengiriman email belum diaktifkan di server."
+	MailResetSubject       = "Reset password CMS Nerine Japonica"
+	MailResetTextFmt       = "Ada permintaan reset password untuk akun CMS Nerine Japonica kamu.\n\nBuka link ini dalam %d menit untuk membuat password baru:\n\n%s\n\nKalau bukan kamu yang meminta, abaikan email ini. Password kamu tidak berubah."
 )

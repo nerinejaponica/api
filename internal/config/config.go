@@ -17,7 +17,20 @@ const (
 	DefaultJWTTTL      = 24 * time.Hour
 
 	storageSettingCount = 5
+	resendSettingCount  = 3
+
+	MailDriverConsole = "console"
+	MailDriverResend  = "resend"
+	defaultCMSURL     = "http://localhost:5173"
 )
+
+// Mail HOLDS THE EMAIL SETTINGS, AN EMPTY Driver MEANS PASSWORD RESET IS NOT SET UP
+type Mail struct {
+	Driver string
+	APIKey string
+	From   string
+	CMSURL string
+}
 
 type Config struct {
 	DatabaseURL    string
@@ -26,6 +39,7 @@ type Config struct {
 	JWTTTL         time.Duration
 	CookieSecure   bool
 	Storage        Storage
+	Mail           Mail
 }
 
 // Storage HOLDS THE CLOUDFLARE R2 SETTINGS, ALL EMPTY MEANS UPLOADS ARE NOT SET UP
@@ -81,6 +95,12 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	cfg.Storage = storage
+	// READ OPTIONAL EMAIL SETTINGS
+	mail, err := loadMail()
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.Mail = mail
 	return cfg, nil
 }
 
@@ -103,11 +123,46 @@ func loadStorage() (Storage, error) {
 		return Storage{}, errors.New(constant.MsgR2Incomplete)
 	}
 	// THE PUBLIC URL IS PREPENDED TO EVERY FILE KEY, SO IT MUST BE AN ABSOLUTE HTTP(S) URL
-	base, err := url.Parse(storage.PublicBaseURL)
-	if err != nil || (base.Scheme != "https" && base.Scheme != "http") || base.Host == "" {
+	if !isHTTPURL(storage.PublicBaseURL) {
 		return Storage{}, errors.New(constant.MsgR2PublicBaseURLInvalid)
 	}
 	return storage, nil
+}
+
+func loadMail() (Mail, error) {
+	// GET EMAIL SETTINGS FROM ENVIRONMENT
+	mail := Mail{
+		Driver: os.Getenv("MAIL_DRIVER"),
+		APIKey: os.Getenv("RESEND_API_KEY"),
+		From:   os.Getenv("MAIL_FROM"),
+		CMSURL: os.Getenv("CMS_URL"),
+	}
+	switch mail.Driver {
+	case "":
+		// NO DRIVER MEANS PASSWORD RESET IS OFF, THE REST OF THE API STILL RUNS
+		return Mail{}, nil
+	case MailDriverConsole:
+		if mail.CMSURL == "" {
+			mail.CMSURL = defaultCMSURL
+		}
+	case MailDriverResend:
+		if countNonEmpty(mail.APIKey, mail.From, mail.CMSURL) < resendSettingCount {
+			return Mail{}, errors.New(constant.MsgMailIncomplete)
+		}
+	default:
+		return Mail{}, errors.New(constant.MsgMailDriverInvalid)
+	}
+	// THE RESET LINK IS BUILT ON THIS URL, SO IT MUST BE AN ABSOLUTE HTTP(S) URL
+	if !isHTTPURL(mail.CMSURL) {
+		return Mail{}, errors.New(constant.MsgCMSURLInvalid)
+	}
+	return mail, nil
+}
+
+func isHTTPURL(raw string) bool {
+	// ACCEPT ONLY http AND https WITH A HOST
+	u, err := url.Parse(raw)
+	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != ""
 }
 
 func countNonEmpty(values ...string) int {
