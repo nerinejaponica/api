@@ -379,6 +379,21 @@ func (mr *MockQuerierMockRecorder) GetAdminByEmail(ctx, email any) *gomock.Call 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAdminByEmail", reflect.TypeOf((*MockQuerier)(nil).GetAdminByEmail), ctx, email)
 }
 
+// GetAdminPasswordChangedAt mocks base method.
+func (m *MockQuerier) GetAdminPasswordChangedAt(ctx context.Context, id int64) (*time.Time, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetAdminPasswordChangedAt", ctx, id)
+	ret0, _ := ret[0].(*time.Time)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetAdminPasswordChangedAt indicates an expected call of GetAdminPasswordChangedAt.
+func (mr *MockQuerierMockRecorder) GetAdminPasswordChangedAt(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAdminPasswordChangedAt", reflect.TypeOf((*MockQuerier)(nil).GetAdminPasswordChangedAt), ctx, id)
+}
+
 // GetArtistBySlug mocks base method.
 func (m *MockQuerier) GetArtistBySlug(ctx context.Context, slug string) (db.Artist, error) {
 	m.ctrl.T.Helper()
@@ -797,6 +812,36 @@ func (m *MockQuerier) ReplaceSongRelations(ctx context.Context, arg db.ReplaceSo
 func (mr *MockQuerierMockRecorder) ReplaceSongRelations(ctx, arg any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ReplaceSongRelations", reflect.TypeOf((*MockQuerier)(nil).ReplaceSongRelations), ctx, arg)
+}
+
+// ResetAdminPassword mocks base method.
+func (m *MockQuerier) ResetAdminPassword(ctx context.Context, arg db.ResetAdminPasswordParams) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ResetAdminPassword", ctx, arg)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ResetAdminPassword indicates an expected call of ResetAdminPassword.
+func (mr *MockQuerierMockRecorder) ResetAdminPassword(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResetAdminPassword", reflect.TypeOf((*MockQuerier)(nil).ResetAdminPassword), ctx, arg)
+}
+
+// SavePasswordResetToken mocks base method.
+func (m *MockQuerier) SavePasswordResetToken(ctx context.Context, arg db.SavePasswordResetTokenParams) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SavePasswordResetToken", ctx, arg)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SavePasswordResetToken indicates an expected call of SavePasswordResetToken.
+func (mr *MockQuerierMockRecorder) SavePasswordResetToken(ctx, arg any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SavePasswordResetToken", reflect.TypeOf((*MockQuerier)(nil).SavePasswordResetToken), ctx, arg)
 }
 
 // UpdateArtist mocks base method.
