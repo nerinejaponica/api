@@ -78,7 +78,7 @@ func (a Admin[T, P, L, D, M]) Routes() chi.Router {
 		ServeCreate[T, P](w, req, a.Invalid, a.Default, a.Create, a.createRules, a.coverCheck)
 	})
 	r.Get("/", func(w http.ResponseWriter, req *http.Request) {
-		ServeList(w, req, a.List)
+		ServeAdminList(w, req, a.List)
 	})
 	return r
 }

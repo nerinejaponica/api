@@ -56,9 +56,9 @@ func (s *Service) GetPublishedBySlug(ctx context.Context, slug string) (DetailRe
 }
 
 func (s *Service) ListAdmin(ctx context.Context, page httpx.Page) (httpx.ListResponse[Response], error) {
-	// GET SONGS OF ALL STATUSES FROM DATABASE, THE CURSOR HOLDS THE ID ONLY
+	// GET SONGS FROM DATABASE, ALL STATUSES UNLESS page.Status IS SET, THE CURSOR HOLDS THE ID ONLY
 	size, _, id := dbx.Keyset(page)
-	rows, err := s.q.ListAdminSongs(ctx, db.ListAdminSongsParams{PageSize: size, CursorID: id})
+	rows, err := s.q.ListAdminSongs(ctx, db.ListAdminSongsParams{PageSize: size, CursorID: id, Status: dbx.Text(page.Status)})
 	if err != nil {
 		return httpx.ListResponse[Response]{}, fmt.Errorf("list admin songs: %w", err)
 	}

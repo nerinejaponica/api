@@ -27,9 +27,11 @@ type Cursor struct {
 }
 
 // Page IS THE PAGINATION INPUT OF A LIST ENDPOINT. Cursor IS NIL FOR THE FIRST PAGE.
+// Status IS ONLY READ BY ADMIN LISTS, NIL MEANS EVERY STATUS.
 type Page struct {
 	Limit  int
 	Cursor *Cursor
+	Status *string
 }
 
 // ListResponse IS THE SHAPE OF EVERY LIST ENDPOINT. NextCursor IS NIL ON THE LAST PAGE.
@@ -87,6 +89,31 @@ func ParsePage(r *http.Request) (Page, map[string]string) {
 		errs["cursor"] = msg
 	}
 	return Page{Limit: limit, Cursor: cursor}, errs
+}
+
+// ParseAdminPage IS ParsePage PLUS ?status=, WHICH PUBLIC LISTS MUST NOT ACCEPT
+func ParseAdminPage(r *http.Request) (Page, map[string]string) {
+	page, errs := ParsePage(r)
+
+	// READ STATUS
+	status, msg := parseStatus(r.URL.Query().Get("status"))
+	if msg != "" {
+		errs["status"] = msg
+	}
+	page.Status = status
+	return page, errs
+}
+
+func parseStatus(raw string) (*string, string) {
+	// MISSING STATUS MEANS EVERY STATUS
+	if raw == "" {
+		return nil, ""
+	}
+	// STATUS MUST BE A KNOWN ONE
+	if raw != constant.StatusDraft && raw != constant.StatusPublished {
+		return nil, constant.MsgInvalidStatus
+	}
+	return &raw, ""
 }
 
 func parseLimit(raw string) (int, string) {
