@@ -118,13 +118,15 @@ func (q *Queries) GetPublishedPostBySlug(ctx context.Context, slug string) (Post
 const listAdminPosts = `-- name: ListAdminPosts :many
 SELECT id, slug, title, excerpt, cover_url, status, published_at
 FROM posts
-WHERE $1::bigint IS NULL OR id < $1::bigint
+WHERE ($1::bigint IS NULL OR id < $1::bigint)
+  AND ($2::text IS NULL OR status = $2::text)
 ORDER BY id DESC
-LIMIT $2
+LIMIT $3
 `
 
 type ListAdminPostsParams struct {
 	CursorID pgtype.Int8
+	Status   pgtype.Text
 	PageSize int32
 }
 
@@ -138,9 +140,9 @@ type ListAdminPostsRow struct {
 	PublishedAt *time.Time
 }
 
-// Keyset: urutan id DESC (terbaru dibuat dulu), semua status; ambil page_size (limit+1) baris setelah cursor.
+// Keyset: urutan id DESC (terbaru dibuat dulu), semua status kecuali difilter; ambil page_size (limit+1) baris setelah cursor.
 func (q *Queries) ListAdminPosts(ctx context.Context, arg ListAdminPostsParams) ([]ListAdminPostsRow, error) {
-	rows, err := q.db.Query(ctx, listAdminPosts, arg.CursorID, arg.PageSize)
+	rows, err := q.db.Query(ctx, listAdminPosts, arg.CursorID, arg.Status, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}

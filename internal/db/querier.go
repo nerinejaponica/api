@@ -47,11 +47,11 @@ type Querier interface {
 	GetSongByID(ctx context.Context, id int64) (Song, error)
 	GetSourceBySlug(ctx context.Context, slug string) (Source, error)
 	GetTagBySlug(ctx context.Context, slug string) (Tag, error)
-	// Keyset: urutan id DESC (terbaru dibuat dulu), semua status; ambil page_size (limit+1) baris setelah cursor.
+	// Keyset: urutan id DESC (terbaru dibuat dulu), semua status kecuali difilter; ambil page_size (limit+1) baris setelah cursor.
 	ListAdminLiterature(ctx context.Context, arg ListAdminLiteratureParams) ([]ListAdminLiteratureRow, error)
-	// Keyset: urutan id DESC (terbaru dibuat dulu), semua status; ambil page_size (limit+1) baris setelah cursor.
+	// Keyset: urutan id DESC (terbaru dibuat dulu), semua status kecuali difilter; ambil page_size (limit+1) baris setelah cursor.
 	ListAdminPosts(ctx context.Context, arg ListAdminPostsParams) ([]ListAdminPostsRow, error)
-	// Keyset: urutan id DESC (terbaru dibuat dulu), semua status; ambil page_size (limit+1) baris setelah cursor.
+	// Keyset: urutan id DESC (terbaru dibuat dulu), semua status kecuali difilter; ambil page_size (limit+1) baris setelah cursor.
 	ListAdminSongs(ctx context.Context, arg ListAdminSongsParams) ([]ListAdminSongsRow, error)
 	ListArtists(ctx context.Context) ([]Artist, error)
 	// Gabungan song, literature, dan post yang published; urutan published_at DESC, lalu type, lalu id DESC.

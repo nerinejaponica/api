@@ -140,13 +140,15 @@ func (q *Queries) GetPublishedLiteratureBySlug(ctx context.Context, slug string)
 const listAdminLiterature = `-- name: ListAdminLiterature :many
 SELECT id, slug, title_ja, title_id, original_author, year, cover_url, status, published_at
 FROM literature
-WHERE $1::bigint IS NULL OR id < $1::bigint
+WHERE ($1::bigint IS NULL OR id < $1::bigint)
+  AND ($2::text IS NULL OR status = $2::text)
 ORDER BY id DESC
-LIMIT $2
+LIMIT $3
 `
 
 type ListAdminLiteratureParams struct {
 	CursorID pgtype.Int8
+	Status   pgtype.Text
 	PageSize int32
 }
 
@@ -162,9 +164,9 @@ type ListAdminLiteratureRow struct {
 	PublishedAt    *time.Time
 }
 
-// Keyset: urutan id DESC (terbaru dibuat dulu), semua status; ambil page_size (limit+1) baris setelah cursor.
+// Keyset: urutan id DESC (terbaru dibuat dulu), semua status kecuali difilter; ambil page_size (limit+1) baris setelah cursor.
 func (q *Queries) ListAdminLiterature(ctx context.Context, arg ListAdminLiteratureParams) ([]ListAdminLiteratureRow, error) {
-	rows, err := q.db.Query(ctx, listAdminLiterature, arg.CursorID, arg.PageSize)
+	rows, err := q.db.Query(ctx, listAdminLiterature, arg.CursorID, arg.Status, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}
