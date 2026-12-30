@@ -1,6 +1,7 @@
 package post_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"go.uber.org/mock/gomock"
 
 	"github.com/nerinejaponica/api/internal/db"
@@ -284,5 +286,31 @@ func TestHandlerCreate_PublicRouterHasNoPostRoute(t *testing.T) {
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("status = %d, want 405", rec.Code)
+	}
+}
+
+func TestHandlerListAdmin_SendsStatusToTheQuery(t *testing.T) {
+	h, querier := newAdminHandler(t)
+	var sent db.ListAdminPostsParams
+	querier.EXPECT().ListAdminPosts(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, p db.ListAdminPostsParams) ([]db.ListAdminPostsRow, error) {
+			sent = p
+			return nil, nil
+		})
+
+	rec := get(h, "/?status=draft")
+
+	if rec.Code != http.StatusOK || sent.Status != (pgtype.Text{String: "draft", Valid: true}) {
+		t.Errorf("status = %d params = %+v, want 200 and status draft", rec.Code, sent)
+	}
+}
+
+func TestHandlerListAdmin_UnknownStatusIsBadRequest(t *testing.T) {
+	h, _ := newAdminHandler(t)
+
+	rec := get(h, "/?status=deleted")
+
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"status"`) {
+		t.Errorf("status = %d body = %s, want 400 with a status detail", rec.Code, rec.Body.String())
 	}
 }

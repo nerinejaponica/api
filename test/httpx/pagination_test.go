@@ -270,3 +270,43 @@ func TestNewListResponse_NoRowsGivesEmptyDataAndNullCursorInJSON(t *testing.T) {
 		t.Errorf("json = %s, err %v, want data [] and next_cursor null", raw, err)
 	}
 }
+
+func TestParseAdminPage_WithoutStatusMeansEveryStatus(t *testing.T) {
+	page, errs := httpx.ParseAdminPage(httptest.NewRequest(http.MethodGet, "/", nil))
+
+	if len(errs) != 0 || page.Status != nil {
+		t.Errorf("page = %+v errs = %v, want no status and no errors", page, errs)
+	}
+}
+
+func TestParseAdminPage_ReadsDraftStatus(t *testing.T) {
+	page, errs := httpx.ParseAdminPage(httptest.NewRequest(http.MethodGet, "/?status=draft", nil))
+
+	if len(errs) != 0 || page.Status == nil || *page.Status != "draft" {
+		t.Errorf("page = %+v errs = %v, want status draft", page, errs)
+	}
+}
+
+func TestParseAdminPage_ReadsPublishedStatus(t *testing.T) {
+	page, errs := httpx.ParseAdminPage(httptest.NewRequest(http.MethodGet, "/?status=published", nil))
+
+	if len(errs) != 0 || page.Status == nil || *page.Status != "published" {
+		t.Errorf("page = %+v errs = %v, want status published", page, errs)
+	}
+}
+
+func TestParseAdminPage_UnknownStatusIsRejected(t *testing.T) {
+	_, errs := httpx.ParseAdminPage(httptest.NewRequest(http.MethodGet, "/?status=deleted", nil))
+
+	if errs["status"] == "" {
+		t.Errorf("errs = %v, want an error for status", errs)
+	}
+}
+
+func TestParsePage_IgnoresStatus(t *testing.T) {
+	page, errs := httpx.ParsePage(httptest.NewRequest(http.MethodGet, "/?status=draft", nil))
+
+	if len(errs) != 0 || page.Status != nil {
+		t.Errorf("page = %+v errs = %v, want status ignored on public lists", page, errs)
+	}
+}
