@@ -166,13 +166,15 @@ func (q *Queries) GetSongByID(ctx context.Context, id int64) (Song, error) {
 const listAdminSongs = `-- name: ListAdminSongs :many
 SELECT id, slug, title_ja, status, published_at
 FROM songs
-WHERE $1::bigint IS NULL OR id < $1::bigint
+WHERE ($1::bigint IS NULL OR id < $1::bigint)
+  AND ($2::text IS NULL OR status = $2::text)
 ORDER BY id DESC
-LIMIT $2
+LIMIT $3
 `
 
 type ListAdminSongsParams struct {
 	CursorID pgtype.Int8
+	Status   pgtype.Text
 	PageSize int32
 }
 
@@ -184,9 +186,9 @@ type ListAdminSongsRow struct {
 	PublishedAt *time.Time
 }
 
-// Keyset: urutan id DESC (terbaru dibuat dulu), semua status; ambil page_size (limit+1) baris setelah cursor.
+// Keyset: urutan id DESC (terbaru dibuat dulu), semua status kecuali difilter; ambil page_size (limit+1) baris setelah cursor.
 func (q *Queries) ListAdminSongs(ctx context.Context, arg ListAdminSongsParams) ([]ListAdminSongsRow, error) {
-	rows, err := q.db.Query(ctx, listAdminSongs, arg.CursorID, arg.PageSize)
+	rows, err := q.db.Query(ctx, listAdminSongs, arg.CursorID, arg.Status, arg.PageSize)
 	if err != nil {
 		return nil, err
 	}
